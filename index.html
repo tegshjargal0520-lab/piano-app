@@ -159,6 +159,7 @@ input[type=time]{font:inherit;font-size:16px;min-height:44px;border-radius:10px;
       <span class="mut" id="micTxt">Утасны микрофон таны тоглолтыг сонсож шалгана.</span>
     </div>
     <details class="about" id="about"><summary>Энэ аяны тухай</summary><div id="aboutBody"></div></details>
+    <div class="thumbs" id="songThumbs"></div>
     <div class="result" id="result"></div>
     <div class="kbslot"></div>
   </section>
@@ -419,6 +420,7 @@ function openSong(s) {
   $('#loopBtn').hidden = $('#loopCtl').hidden = !!s.quiz;
   $('#listenTxt').textContent = listens() ? `${listens()} удаа сонссон` : '';
   renderAbout(s);
+  $('#songThumbs').innerHTML = (s.thumbs || []).map((u, i) => `<div class="thumb"><img src="${esc(u)}" alt="Уншсан зураг ${i + 1}"><b>${i + 1}</b></div>`).join('');
   groups = buildGroups(song, 'B');
   buildKb(...rangeFor(song));
   show('play');
@@ -746,6 +748,16 @@ function songFrom(r) {
   if (!notes.some(n => n.p != 'R') && !left.some(n => n.p != 'R')) return null;
   return {id: 's' + Date.now(), title: String(r.title || 'Миний нот').slice(0, 80), bpm: Math.min(160, Math.max(40, +r.bpm || 90)), ts: /^\d+\/\d+$/.test(r.timeSignature) ? r.timeSignature : '4/4', notes, left, scanned: true, composer: String(r.composer || '').slice(0, 120), about: String(r.about || '').slice(0, 1200)};
 }
+async function sha(blob) {
+  const d = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
+  return [...new Uint8Array(d)].slice(0, 12).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function thumb(blob) {
+  const bmp = await createImageBitmap(blob), k = 220 / Math.max(bmp.width, bmp.height);
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', .6);
+}
 let reading = false;
 $('#readBtn').onclick = async () => {
   if (!imgs.length || reading) return;
@@ -756,25 +768,34 @@ $('#readBtn').onclick = async () => {
   let song = null; const warns = []; let failed = 0;
   try {
     const sample = await getAI();
-    if (!sample) throw {message: NO_AI};
-    const lim = await sample.limits?.();
-    if (lim && !lim.images) throw {message: 'Зураг уншуулах боломж энэ төхөөрөмж дээр алга.'};
     for (let i = 0; i < N; i++) {
       imgs[i].st = 'busy'; renderThumbs();
       status(`<span class="spin"></span>Зураг ${i + 1} / ${N}-г уншиж байна… <b id="secs">${Math.round((Date.now() - t0) / 1000)}</b> сек. <span id="got"></span><br><span class="mut">Зураг бүр 1–2 минут болно. Энэ дэлгэцээс гаралгүй хүлээгээрэй.</span>`);
       try {
         const blob = await shrink(imgs[i].file);
+        const hash = await sha(blob), ck = 'piano.scan.' + hash;
+        let r = store.get(ck, null), cached = !!r;
+        if (!r) {
+          if (!sample) throw {message: NO_AI, fatal: true};
+          const lim = await sample.limits?.();
+          if (lim && !lim.images) throw {message: 'Зураг уншуулах боломж энэ төхөөрөмж дээр алга.', fatal: true};
+        }
         const part = N > 1 ? `\nThis image is part ${i + 1} of ${N} of the same piece, photographed in order.${i ? ' Transcribe only what is in THIS image; it continues right after the previous part. "title", "composer" and "about" may be empty strings.' : ''}` : '';
         let text = '';
-        const res = await sample(PROMPT + part, {images: [blob], modelTier: 'default', onText: ({text: t}) => {
-          text = t; const g = document.getElementById('got');
-          if (g && t && !/^Thinking/.test(t)) g.textContent = `· ${(t.match(/"p"/g) || []).length} нот`;
-        }});
-        const r = parseLoose(res?.text || text);
+        if (!r) {
+          const res = await sample(PROMPT + part, {images: [blob], modelTier: 'default', onText: ({text: t}) => {
+            text = t; const g = document.getElementById('got');
+            if (g && t && !/^Thinking/.test(t)) g.textContent = `· ${(t.match(/"p"/g) || []).length} нот`;
+          }});
+          r = parseLoose(res?.text || text);
+        }
         const s = r && songFrom(r);
         if (!s) throw new Error(r?.error || 'нот олдсонгүй');
+        if (!cached) store.set(ck, r);
+        s.thumb = await thumb(blob);
         if (r.warning) warns.push(`${i + 1}: ${String(r.warning).slice(0, 160)}`);
-        if (!song) { song = s; lib.unshift(song); }
+        if (!song) { song = s; song.thumbs = []; lib.unshift(song); }
+        if (s.thumb) { song.thumbs.push(s.thumb); delete s.thumb; }
         else {
           const len = a => (a || []).reduce((x, n) => x + n.d, 0), L1 = len(song.notes), L2 = len(song.left);
           if (song.left?.length || s.left?.length) { song.left = song.left || []; if (L1 > L2) song.left.push({p: 'R', d: L1 - L2}); else if (L2 > L1) song.notes.push({p: 'R', d: L2 - L1}); }
@@ -787,7 +808,7 @@ $('#readBtn').onclick = async () => {
         store.set('piano.lib', lib);
         imgs[i].st = 'done';
       } catch (e) {
-        if (e?.code == 'rate_limited' || e?.code == 'not_granted') throw e;
+        if (e?.code == 'rate_limited' || e?.code == 'not_granted' || e?.fatal) throw e;
         imgs[i].st = 'fail'; failed++; warns.push(`${i + 1}-р зургийг уншиж чадсангүй`);
       }
       renderThumbs();
