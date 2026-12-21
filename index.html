@@ -186,7 +186,7 @@ input[type=time]{font:inherit;font-size:16px;min-height:44px;border-radius:10px;
       <h3>Нот уншуулах түлхүүр</h3>
       <div class="remind">
         <p><b>Google Gemini</b> (санал болгож байна, үнэгүй хязгаартай)</p>
-        <div class="row"><input type="password" id="gKey" placeholder="AIza..." autocomplete="off" class="keyin"> <button class="btn" id="gSave">Хадгалах</button></div>
+        <div class="row"><input type="password" id="gKey" placeholder="AQ.... эсвэл AIza..." autocomplete="off" class="keyin"> <button class="btn" id="gSave">Хадгалах</button></div>
         <p class="note" id="gTxt">Түлхүүрийг <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> хуудаснаас Google бүртгэлээрээ нэвтэрч "Create API key" дарж авна.</p>
         <p style="margin-top:16px"><b>Эсвэл Claude</b></p>
         <div class="row"><input type="password" id="apiKey" placeholder="sk-ant-..." autocomplete="off" class="keyin"> <button class="btn alt" id="keySave">Хадгалах</button></div>
@@ -679,7 +679,7 @@ function geminiAI() {
       body: JSON.stringify({contents: [{role: 'user', parts}], generationConfig: {responseMimeType: 'application/json', maxOutputTokens: 32000}}),
     });
     const j = await res.json().catch(() => ({}));
-    if (!res.ok) throw {message: res.status == 400 && /API key/i.test(j?.error?.message || '') ? 'Google API түлхүүр буруу байна. Ахиц хэсэгт шалгана уу.' : res.status == 429 ? 'Google-ийн үнэгүй хязгаар түр дууслаа. Хэсэг хүлээгээд дахин оролдоорой.' : 'Google API алдаа: ' + (j?.error?.message || res.status)};
+    if (!res.ok) throw {message: (res.status == 401 || res.status == 403 || (res.status == 400 && /API key/i.test(j?.error?.message || ""))) ? 'Google API түлхүүр буруу байна. Ахиц хэсэгт шалгана уу.' : res.status == 429 ? 'Google-ийн үнэгүй хязгаар түр дууслаа. Хэсэг хүлээгээд дахин оролдоорой.' : 'Google API алдаа: ' + (j?.error?.message || res.status)};
     const c = j.candidates?.[0];
     const text = (c?.content?.parts || []).filter(x => !x.thought).map(x => x.text || '').join('');
     opts.onText?.({text, delta: text});
