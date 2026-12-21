@@ -713,12 +713,23 @@ function geminiAI() {
     const parts = [];
     for (const b of opts.images || []) parts.push({inline_data: {mime_type: 'image/jpeg', data: await toB64(b)}});
     parts.push({text: prompt});
-    const call = think => fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent', {
+    const MODELS = ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite'];
+    const call = (model, think) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: 'POST', headers: {'Content-Type': 'application/json', 'x-goog-api-key': key},
       body: JSON.stringify({contents: [{role: 'user', parts}], generationConfig: {responseMimeType: 'application/json', maxOutputTokens: 32000, ...(think ? {thinkingConfig: {thinkingLevel: 'low'}} : {})}}),
     });
-    let res = await call(true);
-    if (res.status == 400) { const t = await res.clone().text(); if (/thinking/i.test(t)) res = await call(false); }
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    let res;
+    outer: for (const model of MODELS) {
+      for (let k = 0; k < 3; k++) {
+        res = await call(model, true);
+        if (res.status == 400) { const t = await res.clone().text(); if (/thinking/i.test(t)) res = await call(model, false); }
+        if (![429, 500, 502, 503, 504].includes(res.status)) break outer;
+        opts.onStatus?.(`Google-ийн сервер ачаалалтай байна (${model}). Дахин оролдож байна… (${k + 1}/3)`);
+        await sleep(4000 * (k + 1));
+      }
+      if (model != MODELS[MODELS.length - 1]) opts.onStatus?.('Өөр загвар руу шилжиж байна…');
+    }
     const j = await res.json().catch(() => ({}));
     if (!res.ok) throw {message: (res.status == 401 || res.status == 403 || (res.status == 400 && /API key/i.test(j?.error?.message || ""))) ? 'Google API түлхүүр буруу байна. Ахиц хэсэгт шалгана уу.' : res.status == 429 ? 'Google-ийн үнэгүй хязгаар түр дууслаа. Хэсэг хүлээгээд дахин оролдоорой.' : 'Google API алдаа: ' + (j?.error?.message || res.status)};
     const c = j.candidates?.[0];
@@ -824,7 +835,7 @@ $('#readBtn').onclick = async () => {
         const part = N > 1 ? `\nThis image is part ${i + 1} of ${N} of the same piece, photographed in order.${i ? ' Transcribe only what is in THIS image; it continues right after the previous part. "title", "composer" and "about" may be empty strings.' : ''}` : '';
         let text = '';
         if (!r) {
-          const res = await sample(PROMPT + part, {images: [blob], modelTier: 'default', onText: ({text: t}) => {
+          const res = await sample(PROMPT + part, {images: [blob], modelTier: 'default', onStatus: m => { const g = document.getElementById('got'); if (g) g.textContent = '· ' + m; }, onText: ({text: t}) => {
             text = t; const g = document.getElementById('got');
             if (g && t && !/^Thinking/.test(t)) g.textContent = `· ${(t.match(/"p"/g) || []).length} нот`;
           }});
