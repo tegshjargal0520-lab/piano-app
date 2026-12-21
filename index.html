@@ -638,6 +638,7 @@ $('#tabs').addEventListener('click', e => { const b = e.target.closest('button[d
 $('#letters').onchange = e => { letters = e.target.checked; buildKb(48, 84); scrollKbTo(60); };
 
 /* ---------- scan ---------- */
+function okKey() { show('scan'); status('Түлхүүр хадгалагдлаа ✓ Одоо зургуудаа сонгоод "унших" дарна уу.'); }
 const sampleP = window.claude?.use ? window.claude.use('sample').catch(() => null) : Promise.resolve(null);
 const inClaude = !!window.claude?.use;
 const apiKey = () => store.get('piano.key', '');
@@ -857,8 +858,8 @@ function start(d) {
     const SAVED = 'Хадгалсан ✓ (солих бол шинээр оруулна)';
     if (apiKey()) $('#apiKey').placeholder = SAVED;
     if (gKey()) $('#gKey').placeholder = SAVED;
-    $('#gSave').onclick = () => { const v = $('#gKey').value.trim(); if (!v) return; store.set('piano.gkey', v); $('#gKey').value = ''; $('#gKey').placeholder = SAVED; $('#gTxt').textContent = 'Google түлхүүр хадгалагдлаа. Одоо нот уншуулж болно.'; };
-    $('#keySave').onclick = () => { const v = $('#apiKey').value.trim(); if (!v) return; store.set('piano.key', v); $('#apiKey').value = ''; $('#apiKey').placeholder = 'Хадгалсан ✓ (солих бол шинээр оруулна)'; $('#keyTxt').textContent = 'Түлхүүр хадгалагдлаа. Одоо нот уншуулж болно.'; };
+    $('#gSave').onclick = () => { const v = $('#gKey').value.trim(); if (!v) return; store.set('piano.gkey', v); if (store.get('piano.gkey','') !== v) { $('#gTxt').textContent = 'Түлхүүрийг хадгалж чадсангүй (хөтчийн санах ой хаалттай байна).'; return; } okKey(); $('#gKey').value = ''; $('#gKey').placeholder = SAVED; $('#gTxt').textContent = 'Google түлхүүр хадгалагдлаа. Одоо нот уншуулж болно.'; };
+    $('#keySave').onclick = () => { const v = $('#apiKey').value.trim(); if (!v) return; store.set('piano.key', v); okKey(); $('#apiKey').value = ''; $('#apiKey').placeholder = 'Хадгалсан ✓ (солих бол шинээр оруулна)'; $('#keyTxt').textContent = 'Түлхүүр хадгалагдлаа. Одоо нот уншуулж болно.'; };
   }
   if (prog.remind) $('#rTime').value = prog.remind;
   $('#calLink').href = calUrl(); banner(); setInterval(banner, 60000);
