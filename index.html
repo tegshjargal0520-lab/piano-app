@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Төгөлдөр хуурын сургалт</title>
+<meta name="claude:search" content="A mobile piano learning app. Photograph or upload a sheet music image and Claude reads the notes, then the app shows them on a staff, plays them back and lets you practise on an on-screen piano keyboard. Includes beginner lessons, a note-reading quiz, free play and a progress tracker. Mongolian-language interface.">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg"><meta name="theme-color" content="#7a1630">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&family=Noto+Music&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#130a0d);--ink:light-dark(#1d1114,#f6eef0);--soft:light-dark(#f4eef0,#22141a);--line:light-dark(#e3d8dc,#3a2730);--mut:light-dark(#6d5a60,#b9a6ad);--wine:#7a1630;--wine2:light-dark(#7a1630,#e0577a);--acc:#ffc93c;--bad:#d7263d;--good:light-dark(#1f7a4d,#5fd49a);--kw:44px;--bw:28px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip;padding-bottom:76px}
+button{font:inherit;color:inherit;cursor:pointer}
+.top{background:var(--wine);color:#fff;padding:14px 18px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.top h1{margin:0;font-size:24px;font-weight:800;line-height:1.05}
+.top small{display:block;font-weight:400;opacity:.8;font-size:13px;margin-top:4px}
+.pill{background:rgba(255,255,255,.14);border-radius:99px;padding:6px 12px;font-size:14px;white-space:nowrap}
+main{max-width:760px;margin:0 auto;padding:18px 16px}
+.view{display:none}.view.on{display:block}
+h2{font-size:30px;line-height:1.05;margin:4px 0 8px;font-weight:800}
+h3{font-size:18px;margin:22px 0 10px}
+p{margin:0 0 12px}.mut{color:var(--mut);font-size:14px}
+.btn{min-height:46px;padding:10px 18px;border-radius:12px;border:0;background:var(--wine);color:#fff;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.alt{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
+.btn.y{background:var(--acc);color:#1d1114}
+.btn:disabled{opacity:.45;cursor:default}
+.btn:focus-visible,.wk:focus-visible,.card:focus-visible,.tabs button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.drop{display:grid;place-items:center;text-align:center;gap:8px;border:2px dashed var(--wine2);border-radius:18px;padding:22px 16px;background:var(--soft);min-height:220px;position:relative;overflow:hidden}
+.drop img{max-width:100%;max-height:340px;border-radius:10px;display:block}
+.drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.big{font-size:20px;font-weight:700}
+.note{font-size:13px;color:var(--mut);margin-top:10px}
+.status{margin:14px 0;padding:12px 14px;border-radius:12px;background:var(--soft);display:none}
+.status.on{display:block}.status.err{background:color-mix(in srgb,var(--bad) 14%,var(--bg))}
+.spin{display:inline-block;width:18px;height:18px;border:3px solid var(--line);border-top-color:var(--wine2);border-radius:50%;animation:sp 1s linear infinite;vertical-align:-3px;margin-right:8px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:12px}
+.card{text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:4px;position:relative}
+.card b{font-size:17px}.card .lvl{font-size:13px;color:var(--mut)}
+.card .best{font-size:13px;font-weight:700;color:var(--good)}
+.card .del{position:absolute;top:6px;right:6px;border:0;background:none;width:36px;height:36px;font-size:20px;color:var(--mut)}
+.staffbox{overflow-x:auto;border-radius:14px;background:light-dark(#fff,#1b1015);border:1px solid var(--line);margin:12px 0;scroll-behavior:smooth}
+.staffbox svg{display:block;color:var(--ink)}
+.staffbox .cur{color:var(--wine2)}.staffbox .ok{color:var(--good)}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0}
+.ctl label{display:flex;align-items:center;gap:8px;font-size:15px}
+input[type=range]{width:140px;accent-color:var(--wine2)}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--wine2)}
+.fb{min-height:28px;font-weight:700;font-size:18px}
+.fb.good{color:var(--good)}.fb.bad{color:var(--bad)}
+.kbwrap{overflow-x:auto;padding:10px 0 4px;margin:8px -16px 0;background:var(--wine);scroll-behavior:smooth;touch-action:pan-x}
+.kb{position:relative;display:flex;padding:0 12px;width:max-content}
+.wk{width:var(--kw);height:170px;background:linear-gradient(#fff,#f3eee8);border:1px solid #b9aeb0;border-top:0;border-radius:0 0 8px 8px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:0 0 8px;color:#3a2a2f;touch-action:pan-x;user-select:none;-webkit-user-select:none}
+.wk .sl{font-size:13px;font-weight:700}.wk .ln{font-size:11px;color:#8a7b80}
+.bk{position:absolute;top:0;width:var(--bw);height:104px;background:linear-gradient(#2a2226,#000);border:0;border-radius:0 0 6px 6px;z-index:2;touch-action:pan-x;margin-left:12px}
+.wk.hint{background:linear-gradient(#fff6d6,var(--acc))}.bk.hint{background:linear-gradient(#ffd96b,#b88700)}
+.wk.dn,.bk.dn{filter:brightness(.82)}
+.wk.err,.bk.err{background:var(--bad)!important}
+.wk.ok,.bk.ok{background:linear-gradient(#e4fff0,#6fd6a0)!important}
+.result{display:none;text-align:center;padding:18px;border-radius:16px;background:var(--soft);margin:12px 0}
+.result.on{display:block}.result .num{font-size:52px;font-weight:800;line-height:1.05;color:var(--wine2)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0 20px}
+.stat{background:var(--soft);border-radius:14px;padding:14px}
+.stat .n{font-size:36px;font-weight:800;line-height:1.05;color:var(--wine2)}.stat .t{font-size:13px;color:var(--mut)}
+.bar{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 3em;gap:10px;align-items:center;margin:6px 0;font-size:14px}
+.bar i{display:block;height:12px;border-radius:6px;background:var(--wine2)}
+.bar span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.back{border:0;background:none;color:var(--wine2);font-weight:700;padding:8px 0;min-height:44px}
+.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--bg);border-top:1px solid var(--line);z-index:9;padding-bottom:env(safe-area-inset-bottom)}
+.tabs button{border:0;background:none;min-height:64px;font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--mut)}
+.tabs button svg{width:24px;height:24px}
+.tabs button.on{color:var(--wine2);font-weight:700}
+.hero{display:grid;gap:14px}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:10px}
+.thumb{position:relative;border-radius:12px;overflow:hidden;border:2px solid var(--line);aspect-ratio:3/4;background:var(--soft)}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb b{position:absolute;left:6px;top:6px;background:var(--wine);color:#fff;border-radius:99px;min-width:26px;height:26px;display:grid;place-items:center;font-size:14px}
+.thumb button{position:absolute;right:4px;top:4px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:18px}
+.thumb.done{border-color:var(--good)}.thumb.busy{border-color:var(--acc)}.thumb.fail{border-color:var(--bad)}
+.drop{min-height:120px!important}
+select{font:inherit;font-size:16px;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:4px 8px}
+.about{margin:12px 0;border:1px solid var(--line);border-radius:14px;padding:4px 14px}
+.about summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer;color:var(--wine2)}
+.about .who{font-weight:700;margin-bottom:6px}
+.remind{background:var(--soft);border-radius:14px;padding:14px;margin:10px 0}
+.banner{background:var(--acc);color:#1d1114;border-radius:14px;padding:12px 14px;margin-bottom:14px;font-weight:500;display:none}.banner.on{display:block}
+input[type=time]{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:4px 10px}
+.mic{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0;padding:12px;border-radius:14px;background:var(--soft)}
+.mic.on .btn{background:var(--bad);color:#fff;border-color:transparent}
+.meter{width:90px;height:10px;border-radius:5px;background:var(--line);overflow:hidden}.meter i{display:block;height:100%;width:0;background:var(--wine2)}
+.kbslot{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom));z-index:5}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div><h1>Төгөлдөр хуур</h1><small>Нотоо уншуулж, дасгалаа хий</small></div>
+  <span class="pill" id="streak">0 өдөр</span>
+</header>
+
+<main>
+  <div class="banner" id="banner"></div>
+  <section class="view on" id="v-scan">
+    <h2>Нотын зургаа оруул</h2>
+    <p class="mut">Нотын хуудсаа утсаараа зураад эсвэл галерейгаас сонгоод оруулна. Claude нотыг уншаад, нотын шугам дээр харуулж, тоглуулж, дасгал болгоно.</p>
+    <div class="hero">
+      <div class="thumbs" id="thumbs"></div>
+      <div class="drop" id="drop">
+        <div id="dropTxt"><div class="big" id="dropBig">Зураг нэмэх</div><div class="mut">Урт нотыг 2–3 мөрөөр нь хувааж хэд хэдэн зураг оруулж болно. Дарааллаар нь нэмээрэй.</div></div>
+        <input type="file" id="file" accept="image/*" multiple aria-label="Нотын зураг нэмэх">
+      </div>
+      <div class="row">
+        <button class="btn" id="readBtn" disabled>Нотыг унших</button>
+        <button class="btn alt" id="clearBtn" hidden>Бүгдийг арилгах</button>
+      </div>
+      <div class="status" id="status"></div>
+    </div>
+    <p class="note">Зөвлөмж: нягт, урт хуудсыг 2–3 мөрөөр нь хувааж, ойроос, гэрэлтэй газар шулуун зурвал илүү зөв уншина. Хоёр гарын (соль, фа түлхүүр) нотыг хоёуланг нь уншина.</p>
+  </section>
+
+  <section class="view" id="v-lessons">
+    <h2>Хичээлүүд</h2>
+    <p class="mut">Эхлэн суралцагчдад зориулсан дасгалууд. Нэгийг сонгоод сонсох, дараа нь өөрөө тоглох.</p>
+    <div class="cards" id="lessonList"></div>
+    <h3>Миний нотууд</h3>
+    <div class="cards" id="libList"></div>
+  </section>
+
+  <section class="view" id="v-play">
+    <button class="back" id="backBtn">‹ Буцах</button>
+    <h2 id="songTitle">Дуу</h2>
+    <div class="mut" id="songMeta"></div>
+    <div class="staffbox" id="staffbox"></div>
+    <div class="fb" id="fb" aria-live="polite"></div>
+    <div class="ctl">
+      <button class="btn" id="playBtn">▶ Сонсох</button>
+      <button class="btn alt" id="loopBtn">🔁 Давтан сонсох</button>
+      <button class="btn y" id="pracBtn">Өөрөө тоглох</button>
+      <button class="btn alt" id="stopBtn">■ Зогсоох</button>
+    </div>
+    <div class="ctl" id="loopCtl">
+      <label>Давтах тоо <select id="loopN"><option value="3">3 удаа</option><option value="5" selected>5 удаа</option><option value="10">10 удаа</option><option value="0">Зогсоох хүртэл</option></select></label>
+      <span class="mut" id="listenTxt"></span>
+    </div>
+    <div class="ctl">
+      <label>Хурд <input type="range" id="tempo" min="40" max="160" step="5" value="90"> <span id="tempoV">90</span></label>
+      <label><input type="checkbox" id="hints" checked> Товчийг заах</label>
+      <label id="handLbl">Гар <select id="hand"><option value="B">Хоёр гар</option><option value="R">Баруун гар</option><option value="L">Зүүн гар</option></select></label>
+    </div>
+    <div class="mic" id="micBox">
+      <button class="btn alt" id="micBtn">🎤 Жинхэнэ төгөлдөр хуураар тоглох</button>
+      <div class="meter"><i id="micLvl"></i></div>
+      <span class="mut" id="micTxt">Утасны микрофон таны тоглолтыг сонсож шалгана.</span>
+    </div>
+    <details class="about" id="about"><summary>Энэ аяны тухай</summary><div id="aboutBody"></div></details>
+    <div class="result" id="result"></div>
+    <div class="kbslot"></div>
+  </section>
+
+  <section class="view" id="v-free">
+    <h2>Чөлөөт тоглох</h2>
+    <p class="mut">Товч бүр дээр нотын нэр бичигдсэн. Хуруугаараа дарж тоглоорой, хажуу тийш гүйлгэж бусад октав руу шилжинэ.</p>
+    <div class="ctl"><label><input type="checkbox" id="letters"> Үсгэн нэр (C D E…) харуулах</label></div>
+    <div class="fb" id="freeNote"></div>
+    <div class="kbslot"></div>
+  </section>
+
+  <section class="view" id="v-progress">
+    <h2>Миний ахиц</h2>
+    <div class="stats" id="stats"></div>
+    <h3>Хичээл бүрийн шилдэг оноо</h3>
+    <div id="bars"></div>
+    <h3>Дасгал сануулах</h3>
+    <div class="remind">
+      <p>Өдөр бүр хэдэн цагт дасгал хийх вэ?</p>
+      <div class="row"><input type="time" id="rTime" value="18:00" aria-label="Дасгалын цаг"> <a class="btn" id="calLink" href="#" target="_blank" rel="noopener">Google Календарт сэрүүлэг нэмэх</a></div>
+      <p class="note">Товч дарахад Google Календарь нээгдэнэ. "Хадгалах" дарвал утас тань өдөр бүр энэ цагт мэдэгдэл өгнө. Мөн энэ цаг өнгөрсөн ч дасгал хийгээгүй бол апп нээхэд сануулна.</p>
+    </div>
+    <div id="keyBox" hidden>
+      <h3>Claude API түлхүүр</h3>
+      <div class="remind">
+        <p>Нотын зураг уншуулах, тайлбар авахад хэрэгтэй. Түлхүүр зөвхөн энэ утсан дээр хадгалагдана.</p>
+        <div class="row"><input type="password" id="apiKey" placeholder="sk-ant-..." autocomplete="off" style="flex:1;font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:4px 10px"> <button class="btn" id="keySave">Хадгалах</button></div>
+        <p class="note" id="keyTxt">Түлхүүрийг <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com</a> хуудаснаас авна. Нэг зураг уншуулахад ойролцоогоор 5–15 цент зарцуулна.</p>
+      </div>
+    </div>
+    <p class="note">Ахиц энэ төхөөрөмжийн хөтөч дээр хадгалагдана.</p>
+  </section>
+
+  <div class="kbwrap" id="kbwrap"><div class="kb" id="kb"></div></div>
+</main>
+
+<nav class="tabs" id="tabs">
+  <button data-v="scan" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="4"/><path d="M8 6l2-3h4l2 3"/></svg>Нот уншуулах</button>
+  <button data-v="lessons"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>Хичээл</button>
+  <button data-v="free"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M7 5v14M12 5v14M17 5v14"/></svg>Чөлөөт</button>
+  <button data-v="progress"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Ахиц</button>
+</nav>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const SOL = {C:'До',D:'Ре',E:'Ми',F:'Фа',G:'Соль',A:'Ля',B:'Си'};
+const SEMI = {C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+const RX = /^([A-G])(#|b)?(\d)$/;
+const toMidi = p => { const m = RX.exec(p); return m ? (+m[3]+1)*12 + SEMI[m[1]] + (m[2]=='#'?1:m[2]=='b'?-1:0) : null; };
+const stepOf = p => { const m = RX.exec(p); return +m[3]*7 + 'CDEFGAB'.indexOf(m[1]); };
+const solOf = p => { const m = RX.exec(p); return m ? SOL[m[1]] + (m[2]=='#'?'♯':m[2]=='b'?'♭':'') : ''; };
+
+/* ---------- songs ---------- */
+const S = (str) => str.trim().split(/\s+/).map(t => { const [p,d] = t.split(':'); return {p, d: d ? +d : 1}; });
+const LESSONS = [
+  {id:'scale', title:'До-мажор гамма', lvl:'1-р түвшин · Нотын нэрс', composer:'Хөгжмийн үндэс', about:'До-мажор гамма бол зөвхөн цагаан товчнуудаас бүрдэх хамгийн энгийн гамма. Олон зуун аялгуу энэ 7 нот дээр тулгуурладаг. Баруун гараар 1-2-3 хуруугаар До-Ре-Ми тоглоод эрхий хуруугаа доогуур нь оруулж Фа-гаас 1-2-3-4-5 гэж үргэлжлүүлнэ.', bpm:80, ts:'4/4', notes:S('C4 D4 E4 F4 G4 A4 B4 C5 B4 A4 G4 F4 E4 D4 C4:2')},
+  {id:'mary', title:'Бяцхан хурга', lvl:'1-р түвшин · 3 нот', composer:'Америкийн хүүхдийн дуу, 1830 он', about:'Үгийг нь Сара Жозефа Хэйл бичсэн. Сургууль руу эзнээ дагаж очсон хурганы тухай хөгжилтэй дуу. Ердөө Ми, Ре, До, Соль гэсэн цөөн нотоос бүрддэг тул эхлэн суралцагчдын анхны дуу болдог.', bpm:100, ts:'4/4', notes:S('E4 D4 C4 D4 E4 E4 E4:2 D4 D4 D4:2 E4 G4 G4:2 E4 D4 C4 D4 E4 E4 E4 E4 D4 D4 E4 D4 C4:4')},
+  {id:'twinkle', title:'Гялалзаж гялалз, од минь', lvl:'2-р түвшин · 6 нот', composer:'Францын ардын ая, 18-р зуун', about:'Ая нь Францын "Ah! vous dirai-je, maman" дуунаас гаралтай. Моцарт энэ аяар 12 хувилбар (вариаци) бичсэн. Англи үгийг Жэйн Тейлор 1806 онд бичжээ. Шөнийн тэнгэрийн одыг гайхан биширсэн хүүхдийн сэтгэлийг илэрхийлдэг.', bpm:100, ts:'4/4', notes:S('C4 C4 G4 G4 A4 A4 G4:2 F4 F4 E4 E4 D4 D4 C4:2 G4 G4 F4 F4 E4 E4 D4:2 G4 G4 F4 F4 E4 E4 D4:2 C4 C4 G4 G4 A4 A4 G4:2 F4 F4 E4 E4 D4 D4 C4:2')},
+  {id:'ode', title:'Баярын дуулал (Бетховен)', lvl:'2-р түвшин · 5 нот', composer:'Людвиг ван Бетховен (1770–1827)', about:'Бетховены 9-р симфонийн (1824) төгсгөлийн хэсгийн гол аялгуу. Фридрих Шиллерийн шүлгээр хүн бүр ах дүү, баяр баясгалан хүн төрөлхтнийг нэгтгэнэ гэсэн санааг магтдаг. Бетховен үүнийг бичихдээ бараг бүрэн дүлий болсон байжээ. Өнөөдөр Европын холбооны сүлд дуу.', bpm:110, ts:'4/4', notes:S('E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 E4:1.5 D4:0.5 D4:2 E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 D4:1.5 C4:0.5 C4:2')},
+  {id:'quiz', title:'Нот таних тест', lvl:'Тест · 10 асуулт', quiz:true, about:'Нотын шугам дээрх нотыг хараад төгөлдөр хуур дээр олох нь нот уншиж сурах хамгийн хурдан арга.', bpm:90, ts:'4/4', notes:[]},
+];
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+let lib = store.get('piano.lib', []);
+let prog = store.get('piano.prog', {best:{}, days:[], sessions:0});
+const findSong = id => LESSONS.find(s => s.id == id) || lib.find(s => s.id == id);
+
+/* ---------- audio ---------- */
+let ac, master;
+function audio() {
+  if (!ac) {
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    master = ac.createGain(); master.gain.value = .6;
+    const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3800;
+    master.connect(lp).connect(ac.destination);
+  }
+  if (ac.state === 'suspended') ac.resume();
+  return ac;
+}
+function tone(midi, dur = .8) {
+  try {
+    const a = audio(), t = a.currentTime, f = 440 * 2 ** ((midi - 69) / 12);
+    const g = a.createGain();
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.4, t + .008);
+    g.gain.exponentialRampToValueAtTime(.12, t + .25);
+    g.gain.exponentialRampToValueAtTime(.001, t + Math.max(.5, dur) + .7);
+    g.connect(master);
+    [[1,'triangle',1],[2,'sine',.4],[3,'sine',.15],[4,'sine',.06]].forEach(([m, type, v]) => {
+      const o = a.createOscillator(), og = a.createGain();
+      o.type = type; o.frequency.value = f * m; og.gain.value = v;
+      o.connect(og).connect(g); o.start(t); o.stop(t + dur + 1.5);
+    });
+  } catch {}
+}
+
+/* ---------- keyboard ---------- */
+const kb = $('#kb'), kbwrap = $('#kbwrap');
+let letters = false;
+function buildKb(lo, hi) {
+  let w = '', b = '', wi = 0;
+  for (let m = lo; m <= hi; m++) {
+    const n = NAMES[m % 12], oct = Math.floor(m / 12) - 1;
+    if (n.length == 1) {
+      w += `<button class="wk" data-m="${m}" aria-label="${SOL[n]} ${n}${oct}"><span class="sl">${letters ? n : SOL[n]}</span><span class="ln">${n}${oct}</span></button>`;
+      wi++;
+    } else {
+      b += `<button class="bk" data-m="${m}" aria-label="${n}${oct}" style="left:calc(${wi} * var(--kw) - var(--bw) / 2)"></button>`;
+    }
+  }
+  kb.innerHTML = w + b;
+}
+const keyEl = m => kb.querySelector(`[data-m="${m}"]`);
+function flash(m, cls, ms = 350) { const e = keyEl(m); if (!e) return; e.classList.add(cls); setTimeout(() => e.classList.remove(cls), ms); }
+function hint(ms) {
+  kb.querySelectorAll('.hint').forEach(e => e.classList.remove('hint'));
+  if (ms == null) return;
+  ms = [].concat(ms); if (!ms.length) return;
+  ms.forEach(m => keyEl(m)?.classList.add('hint'));
+  const e = keyEl(ms[0]); if (!e) return;
+  const x = e.offsetLeft - kbwrap.clientWidth / 2 + e.offsetWidth / 2;
+  kbwrap.scrollTo({left: x});
+}
+kb.addEventListener('pointerdown', e => {
+  const k = e.target.closest('[data-m]'); if (!k) return;
+  const m = +k.dataset.m;
+  tone(m); flash(m, 'dn', 180);
+  onKey(m);
+});
+function scrollKbTo(m) { const e = keyEl(m); if (e) kbwrap.scrollLeft = e.offsetLeft - kbwrap.clientWidth / 2; }
+
+/* ---------- staff ---------- */
+const H = 6, T0 = 96, B0 = 168, X0 = 70, HT = 250;
+const pitchesOf = p => String(p || '').split('+').map(x => x.trim()).filter(x => RX.test(x));
+function yOf(st, cl) { return cl == 't' ? T0 - (st - 30) * H : B0 - (st - 18) * H; }
+function voiceEvents(arr, h) {
+  let t = 0; const out = [];
+  (arr || []).forEach(n => { out.push({t, d: n.d, ps: pitchesOf(n.p), h}); t += n.d; });
+  return out;
+}
+function allEvents(s) { return [...voiceEvents(s.notes, 'R'), ...voiceEvents(s.left, 'L')]; }
+function layout(evs, bpb) {
+  const end = Math.max(0, ...evs.map(e => e.t + e.d));
+  const ts = new Set(evs.map(e => +e.t.toFixed(3)));
+  const bars = [];
+  for (let b = bpb; b < end - 1e-3; b += bpb) { bars.push(+b.toFixed(3)); ts.add(+b.toFixed(3)); }
+  const arr = [...ts].sort((a, b) => a - b), xs = new Map();
+  let x = X0;
+  arr.forEach((t, i) => { if (i) { const dt = t - arr[i - 1]; x += Math.max(32, dt * 32) + (bars.includes(t) ? 10 : 0); } xs.set(t, x); });
+  return {xs, bars, W: x + 60};
+}
+function drawEvent(e, x, cls) {
+  const cl = e.h == 'L' ? 'b' : 't';
+  const d = e.d, dotted = [3, 1.5, .75, .375].includes(d), base = dotted ? d / 1.5 : d;
+  let g = '';
+  if (!e.ps.length) {
+    const ch = base >= 4 ? '𝄻' : base >= 2 ? '𝄼' : base >= 1 ? '𝄽' : base >= .5 ? '𝄾' : '𝄿';
+    return `<g class="${cls}"><text x="${x - 6}" y="${(cl == 't' ? T0 : B0) - 18}" font-family="'Noto Music'" font-size="28" fill="currentColor">${ch}</text></g>`;
+  }
+  const sts = e.ps.map(stepOf).sort((a, b) => a - b);
+  const ys = sts.map(st => yOf(st, cl));
+  const mid = cl == 't' ? 34 : 22, avg = sts.reduce((a, b) => a + b, 0) / sts.length, up = avg < mid;
+  sts.forEach((st, i) => {
+    const led = [];
+    if (cl == 't') { if (st <= 28) for (let k = 28; k >= st; k -= 2) led.push(k); if (st >= 40) for (let k = 40; k <= st; k += 2) led.push(k); }
+    else { if (st <= 16) for (let k = 16; k >= st; k -= 2) led.push(k); if (st >= 28) for (let k = 28; k <= st; k += 2) led.push(k); }
+    led.forEach(k => g += `<line x1="${x - 11}" x2="${x + 11}" y1="${yOf(k, cl)}" y2="${yOf(k, cl)}" stroke="currentColor"/>`);
+    const off = i > 0 && st - sts[i - 1] == 1 && !(g.includes(`data-o="${i - 1}"`)) ? (up ? 12 : -12) : 0;
+    const hx = x + off, y = ys[i], filled = base < 2;
+    g += `<ellipse data-o="${off ? i : ''}" cx="${hx}" cy="${y}" rx="6.6" ry="4.9" transform="rotate(-20 ${hx} ${y})" fill="${filled ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="${filled ? 1 : 2}"/>`;
+    if (dotted) g += `<circle cx="${x + 12 + (off > 0 ? 12 : 0)}" cy="${y - 2}" r="2" fill="currentColor"/>`;
+    const p = e.ps.find(q => stepOf(q) == st), acc = p[1] == '#' ? '♯' : p[1] == 'b' ? '♭' : '';
+    if (acc) g += `<text x="${x - 21}" y="${y + 5}" font-size="16" fill="currentColor">${acc}</text>`;
+  });
+  if (base < 4) {
+    const sx = up ? x + 6 : x - 6, y1 = up ? ys[0] : ys[ys.length - 1], y2 = up ? ys[ys.length - 1] - 32 : ys[0] + 32;
+    g += `<line x1="${sx}" x2="${sx}" y1="${y1}" y2="${y2}" stroke="currentColor" stroke-width="1.4"/>`;
+    const flags = base <= .25 ? 2 : base <= .5 ? 1 : 0;
+    for (let f = 0; f < flags; f++) { const fy = up ? y2 + f * 8 : y2 - f * 8; g += `<path d="M${sx} ${fy} q 9 ${up ? 6 : -6} 7 ${up ? 16 : -16}" fill="none" stroke="currentColor" stroke-width="2"/>`; }
+  }
+  const top = e.ps.reduce((a, b) => stepOf(b) > stepOf(a) ? b : a);
+  const lab = e.h == 'R' ? `<text x="${x}" y="14" font-size="12" text-anchor="middle" fill="currentColor" font-family="Rubik">${solOf(top)}</text>`
+    : `<text x="${x}" y="${HT - 8}" font-size="12" text-anchor="middle" fill="currentColor" font-family="Rubik">${solOf(e.ps.reduce((a, b) => stepOf(b) < stepOf(a) ? b : a))}</text>`;
+  return `<g class="${cls}">${g}${lab}</g>`;
+}
+let lay = null;
+function staffSvg(s, curT) {
+  const bpb = s.ts ? (+s.ts.split('/')[0]) * 4 / (+s.ts.split('/')[1] || 4) : 4;
+  const evs = allEvents(s);
+  lay = layout(evs, bpb);
+  const {xs, bars, W} = lay;
+  let o = '';
+  for (let k = 0; k < 5; k++) {
+    o += `<line x1="8" x2="${W - 8}" y1="${T0 - k * 2 * H}" y2="${T0 - k * 2 * H}" stroke="currentColor" stroke-opacity=".55"/>`;
+    o += `<line x1="8" x2="${W - 8}" y1="${B0 - k * 2 * H}" y2="${B0 - k * 2 * H}" stroke="currentColor" stroke-opacity=".55"/>`;
+  }
+  o += `<line x1="8" x2="8" y1="${T0 - 48}" y2="${B0}" stroke="currentColor"/>`;
+  o += `<text x="12" y="${T0 + 3}" font-family="'Noto Music'" font-size="50" fill="currentColor">𝄞</text>`;
+  o += `<text x="14" y="${B0 - 12}" font-family="'Noto Music'" font-size="38" fill="currentColor">𝄢</text>`;
+  if (curT != null && xs.has(curT)) o += `<rect x="${xs.get(curT) - 18}" y="20" width="36" height="${HT - 40}" rx="8" fill="#ffc93c" fill-opacity=".3"/>`;
+  bars.forEach(b => { const x = xs.get(b) - 16; o += `<line x1="${x}" x2="${x}" y1="${T0 - 48}" y2="${B0}" stroke="currentColor" stroke-opacity=".6"/>`; });
+  evs.forEach(e => {
+    const t = +e.t.toFixed(3), cls = curT == null ? '' : t == curT ? 'cur' : t < curT ? 'ok' : '';
+    o += drawEvent(e, xs.get(t), cls);
+  });
+  o += `<line x1="${W - 8}" x2="${W - 8}" y1="${T0 - 48}" y2="${B0}" stroke="currentColor" stroke-width="3"/>`;
+  return `<svg width="${W}" height="${HT}" viewBox="0 0 ${W} ${HT}" role="img" aria-label="Нотын шугам">${o}</svg>`;
+}
+
+/* ---------- player ---------- */
+let song = null, gi = 0, groups = [], mode = 'idle', timer = 0, mistakes = 0, bpm = 90, pressed = new Set();
+const staffbox = $('#staffbox'), fb = $('#fb');
+const handSel = () => $('#hand').value;
+function buildGroups(s, hand) {
+  const m = new Map();
+  allEvents(s).forEach(e => {
+    if (!e.ps.length || (hand != 'B' && e.h != hand)) return;
+    const t = +e.t.toFixed(3);
+    if (!m.has(t)) m.set(t, {t, d: e.d, ms: [], ps: []});
+    const g = m.get(t); g.d = Math.min(g.d, e.d);
+    e.ps.forEach(p => { const x = toMidi(p); if (!g.ms.includes(x)) { g.ms.push(x); g.ps.push(p); } });
+  });
+  return [...m.values()].sort((a, b) => a.t - b.t);
+}
+function rangeFor(s) {
+  const ms = allEvents(s).flatMap(e => e.ps.map(toMidi));
+  let lo = 48, hi = 84;
+  if (ms.length) { lo = Math.min(lo, Math.floor(Math.min(...ms) / 12) * 12); hi = Math.max(hi, Math.ceil((Math.max(...ms) + 1) / 12) * 12); }
+  return [lo, hi];
+}
+function makeQuiz() {
+  const pool = ['C4','D4','E4','F4','G4','A4','B4','C5','D5','E5','F5','G5','A3','B3','G3'];
+  return Array.from({length: 10}, () => ({p: pool[Math.floor(Math.random() * pool.length)], d: 1}));
+}
+function openSong(s) {
+  stop();
+  song = s.quiz ? {...s, notes: makeQuiz()} : s;
+  gi = 0; mistakes = 0; bpm = s.bpm || 90;
+  const two = !!(s.left && s.left.some(n => pitchesOf(n.p).length));
+  $('#handLbl').hidden = !two; $('#hand').value = 'B';
+  $('#tempo').value = bpm; $('#tempoV').textContent = bpm;
+  $('#songTitle').textContent = s.title;
+  const cnt = allEvents(song).filter(e => e.ps.length).length;
+  $('#songMeta').textContent = s.quiz ? 'Нотын шугам дээрх нотыг төгөлдөр хуур дээр олж дар.' : `${cnt} нот · ${two ? 'хоёр гар' : 'баруун гар'} · ${song.ts || '4/4'}${s.scanned ? ' · зурагнаас уншсан' : ''}${s.warning ? ' · ⚠ ' + s.warning : ''}`;
+  $('#playBtn').hidden = !!s.quiz;
+  $('#pracBtn').textContent = s.quiz ? 'Тест эхлэх' : 'Өөрөө тоглох';
+  $('#hints').checked = !s.quiz;
+  $('#result').classList.remove('on');
+  fb.textContent = ''; fb.className = 'fb';
+  $('#loopBtn').hidden = $('#loopCtl').hidden = !!s.quiz;
+  $('#listenTxt').textContent = listens() ? `${listens()} удаа сонссон` : '';
+  renderAbout(s);
+  groups = buildGroups(song, 'B');
+  buildKb(...rangeFor(song));
+  show('play');
+  render();
+  if (groups[0]) requestAnimationFrame(() => scrollKbTo(groups[0].ms[0]));
+  hot();
+}
+function render() {
+  if (!song) return;
+  const g = groups[gi];
+  if (song.quiz) {
+    staffbox.innerHTML = mode == 'prac' && g ? staffSvg({notes: [{p: g.ps[0], d: 1}], ts: '4/4'}, 0) : staffSvg({notes: [], ts: '4/4'}, null);
+  } else {
+    const curT = mode == 'idle' || !g ? null : g.t;
+    staffbox.innerHTML = staffSvg(song, curT);
+    if (curT != null) staffbox.scrollLeft = lay.xs.get(curT) - staffbox.clientWidth / 2;
+  }
+  hint(mode == 'prac' && $('#hints').checked && g ? g.ms.filter(m => !pressed.has(m)) : null);
+}
+function stop() { clearTimeout(timer); mode = 'idle'; hint(null); const b = document.getElementById('loopBtn'); if (b) b.textContent = '🔁 Давтан сонсох'; }
+let loopLeft = 0, loopRound = 0;
+function playAll(loop) {
+  stop(); micStop(); mode = 'play'; gi = 0;
+  groups = buildGroups(song, handSel());
+  if (loop !== true) { loopLeft = 0; loopRound = 0; } $('#result').classList.remove('on'); fb.textContent = '';
+  const spb = () => 60 / bpm;
+  const step = () => {
+    if (mode != 'play') return;
+    if (gi >= groups.length) {
+      countListen();
+      if (loopLeft !== 0) { loopLeft--; loopRound++; gi = 0; $('#listenTxt').textContent = `Давталт ${loopRound + 1}${loopN() ? ' / ' + loopN() : ''} · ${listens()} удаа сонссон`; timer = setTimeout(step, 1400); return; }
+      mode = 'idle'; gi = 0; render(); $('#loopBtn').textContent = '🔁 Давтан сонсох'; return;
+    }
+    const g = groups[gi], next = groups[gi + 1], wait = (next ? next.t - g.t : g.d) * spb();
+    render();
+    g.ms.forEach(m => { tone(m, g.d * spb()); flash(m, 'hint', Math.min(wait, g.d * spb()) * 900); });
+    const e = keyEl(g.ms[0]); if (e) kbwrap.scrollTo({left: e.offsetLeft - kbwrap.clientWidth / 2});
+    timer = setTimeout(() => { gi++; step(); }, wait * 1000);
+  };
+  audio(); step();
+}
+function practice() {
+  stop(); if (song.quiz) song.notes = makeQuiz();
+  groups = buildGroups(song, song.quiz ? 'R' : handSel());
+  mode = 'prac'; gi = 0; mistakes = 0; pressed = new Set();
+  $('#result').classList.remove('on');
+  fb.className = 'fb'; fb.textContent = song.quiz ? 'Энэ ямар нот вэ? Төгөлдөр хуур дээр дар.' : 'Тодорсон товчнуудыг дараарай. Аккордын бүх товчийг дарна.';
+  audio(); render();
+}
+function onKey(m, mic) {
+  if (!song || mode != 'prac' || !$('#v-play').classList.contains('on')) { if ($('#v-free').classList.contains('on')) { const n = NAMES[m % 12], o = Math.floor(m / 12) - 1; $('#freeNote').textContent = `${n.length == 1 ? SOL[n] : n} · ${n}${o}`; } return; }
+  const g = groups[gi]; if (!g) return;
+  const hit = mic ? g.ms.find(w => (w - m) % 12 == 0) : g.ms.find(w => w == m);
+  if (hit != null) {
+    flash(m, 'ok', 250);
+    pressed.add(hit);
+    if (!mic && g.ms.some(w => !pressed.has(w))) { fb.className = 'fb good'; fb.textContent = 'Үргэлжлүүл, аккордын бусад товч…'; render(); return; }
+    fb.className = 'fb good'; fb.textContent = song.quiz ? `Зөв! ${solOf(g.ps[0])} (${g.ps[0]})` : 'Сайн байна!';
+    gi++; pressed = new Set();
+    if (gi >= groups.length) return finish();
+    setTimeout(render, song.quiz ? 450 : 0);
+  } else {
+    flash(m, 'err', 400); mistakes++;
+    fb.className = 'fb bad'; fb.textContent = song.quiz ? 'Дахин оролдоорой' : `Буруу. Хэрэгтэй: ${g.ps.map(solOf).join(' + ')}`;
+  }
+}
+function today() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function finish() {
+  mode = 'idle'; hint(null);
+  const total = groups.length;
+  const acc = Math.round(100 * total / (total + mistakes));
+  prog.best[song.id] = Math.max(prog.best[song.id] || 0, acc);
+  if (!prog.days.includes(today())) prog.days.push(today());
+  prog.sessions = (prog.sessions || 0) + 1;
+  store.set('piano.prog', prog); updStreak(); banner();
+  const msg = acc >= 90 ? 'Гайхалтай!' : acc >= 70 ? 'Сайн байна, дахиад нэг удаа!' : 'Удаан хурдаар дахин дасгал хийгээрэй.';
+  $('#result').innerHTML = `<div class="num">${acc}%</div><div class="big">${msg}</div><p class="mut">${total} нот · ${mistakes} алдаа</p><button class="btn" id="again">Дахин тоглох</button>`;
+  $('#result').classList.add('on');
+  $('#again').onclick = practice;
+  fb.textContent = ''; render();
+}
+$('#playBtn').onclick = () => playAll();
+const loopN = () => +$('#loopN').value;
+const listens = () => (prog.listens || {})[song?.id] || 0;
+function countListen() { prog.listens = prog.listens || {}; prog.listens[song.id] = listens() + 1; store.set('piano.prog', prog); $('#listenTxt').textContent = `${listens()} удаа сонссон`; }
+$('#loopBtn').onclick = () => {
+  if (mode == 'play' && loopLeft !== 0) { stop(); loopLeft = 0; gi = 0; render(); $('#loopBtn').textContent = '🔁 Давтан сонсох'; return; }
+  loopRound = 0; loopLeft = loopN() ? loopN() - 1 : -1;
+  $('#loopBtn').textContent = '■ Давталтыг зогсоох';
+  $('#listenTxt').textContent = `Давталт 1${loopN() ? ' / ' + loopN() : ''} · ${listens()} удаа сонссон`;
+  playAll(true);
+};
+$('#pracBtn').onclick = practice;
+$('#stopBtn').onclick = () => { stop(); gi = 0; render(); fb.textContent = ''; };
+$('#tempo').oninput = e => { bpm = +e.target.value; $('#tempoV').textContent = bpm; };
+$('#hints').onchange = render;
+$('#hand').onchange = () => { stop(); groups = buildGroups(song, handSel()); gi = 0; render(); };
+
+/* ---------- microphone (real piano) ---------- */
+let mic = null;
+function detectPitch(buf, sr) {
+  const N = buf.length; let rms = 0;
+  for (let i = 0; i < N; i++) rms += buf[i] * buf[i];
+  rms = Math.sqrt(rms / N);
+  if (rms < .008) return {rms, f: 0};
+  let a = 0, b = N - 1; const th = .2;
+  while (a < N / 2 && Math.abs(buf[a]) < th * rms * 5) a++;
+  while (b > N / 2 && Math.abs(buf[b]) < th * rms * 5) b--;
+  const x = buf.slice(a, b), n = Math.min(x.length, Math.ceil(sr / 45) + 2), c = new Float32Array(n);
+  for (let l = 0; l < n; l++) { let v = 0; for (let i = 0; i < x.length - l; i++) v += x[i] * x[i + l]; c[l] = v; }
+  let d = 0; while (d < n - 1 && c[d] > c[d + 1]) d++;
+  let mx = -1, T = -1;
+  for (let i = d; i < n; i++) if (c[i] > mx) { mx = c[i]; T = i; }
+  if (T <= 0 || mx < c[0] * .5) return {rms, f: 0};
+  const y1 = c[T - 1] || 0, y2 = c[T], y3 = c[T + 1] || 0, aa = (y1 + y3 - 2 * y2) / 2, bb = (y3 - y1) / 2;
+  if (aa) T -= bb / (2 * aa);
+  return {rms, f: sr / T};
+}
+async function micStart() {
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error('nomic');
+  const stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: false}});
+  const a = audio(), src = a.createMediaStreamSource(stream), an = a.createAnalyser();
+  an.fftSize = 2048; src.connect(an);
+  const buf = new Float32Array(an.fftSize);
+  mic = {stream, an, buf, last: null, cnt: 0, armed: true, avg: 0, raf: 0};
+  const loop = () => {
+    if (!mic) return;
+    an.getFloatTimeDomainData(buf);
+    const {rms, f} = detectPitch(buf, a.sampleRate);
+    $('#micLvl').style.width = Math.min(100, rms * 900) + '%';
+    if (rms > Math.max(.012, mic.avg * 1.6)) mic.armed = true;
+    mic.avg = mic.avg * .85 + rms * .15;
+    if (f > 50 && f < 2200) {
+      const m = Math.round(69 + 12 * Math.log2(f / 440));
+      if (m === mic.last) mic.cnt++; else { if (mic.last != null && m !== mic.last && mic.cnt > 3) mic.armed = true; mic.last = m; mic.cnt = 1; }
+      if (mic.cnt === 3 && mic.armed) {
+        mic.armed = false;
+        const nm = NAMES[m % 12];
+        $('#micTxt').textContent = `Сонссон: ${nm.length == 1 ? SOL[nm] : nm} (${nm}${Math.floor(m / 12) - 1})`;
+        flash(m, 'dn', 250);
+        onKey(m, true);
+      }
+    } else if (rms < .008) { mic.last = null; mic.cnt = 0; }
+    mic.raf = requestAnimationFrame(loop);
+  };
+  loop();
+}
+function micStop() {
+  if (!mic) return;
+  cancelAnimationFrame(mic.raf); mic.stream.getTracks().forEach(t => t.stop()); mic = null;
+  $('#micBox').classList.remove('on'); $('#micBtn').textContent = '🎤 Жинхэнэ төгөлдөр хуураар тоглох'; $('#micLvl').style.width = 0;
+}
+$('#micBtn').onclick = async () => {
+  if (mic) { micStop(); $('#micTxt').textContent = 'Микрофон унтарлаа.'; return; }
+  try {
+    await micStart();
+    $('#micBox').classList.add('on'); $('#micBtn').textContent = '■ Сонсохыг зогсоох';
+    $('#micTxt').textContent = 'Сонсож байна… Төгөлдөр хуур дээрээ тоглоорой.';
+    if (mode != 'prac') practice();
+  } catch (e) {
+    $('#micTxt').textContent = e?.name == 'NotAllowedError' || e?.message == 'nomic'
+      ? (inClaude ? 'Claude-ийн доторх хувилбарт микрофон хаалттай. Тусдаа веб аппын хаягаар нээгээрэй.' : 'Микрофонд хандах зөвшөөрөл олгогдсонгүй. Хөтчийн тохиргооноос энэ сайтад микрофон зөвшөөрнө үү.')
+      : 'Микрофоныг асааж чадсангүй.';
+  }
+};
+$('#backBtn').onclick = () => { stop(); show('lessons'); };
+
+/* ---------- lists ---------- */
+function card(s, del) {
+  const b = prog.best[s.id];
+  return `<div class="card" role="button" tabindex="0" data-id="${esc(s.id)}"><b>${esc(s.title)}</b><span class="lvl">${esc(s.lvl || ((s.notes?.length || 0) + ' нот · зурагнаас'))}</span>${b != null ? `<span class="best">Шилдэг: ${b}%</span>` : ''}${del ? `<button class="del" data-del="${esc(s.id)}" aria-label="Устгах">×</button>` : ''}</div>`;
+}
+function renderLists() {
+  $('#lessonList').innerHTML = LESSONS.map(s => card(s)).join('');
+  $('#libList').innerHTML = lib.length ? lib.map(s => card(s, true)).join('') : '<p class="mut">Нотын зураг уншуулахад энд хадгалагдана.</p>';
+}
+document.addEventListener('click', e => {
+  const d = e.target.closest('[data-del]');
+  if (d) { lib = lib.filter(s => s.id != d.dataset.del); store.set('piano.lib', lib); renderLists(); return; }
+  const c = e.target.closest('.card[data-id]');
+  if (c) { const s = findSong(c.dataset.id); if (s) openSong(s); }
+});
+document.addEventListener('keydown', e => { if ((e.key == 'Enter' || e.key == ' ') && e.target.matches('.card[data-id]')) { e.preventDefault(); e.target.click(); } });
+
+/* ---------- progress ---------- */
+function streak() {
+  const set = new Set(prog.days); let n = 0; const d = new Date();
+  const k = () => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  if (!set.has(k())) d.setDate(d.getDate() - 1);
+  while (set.has(k())) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+function updStreak() { $('#streak').textContent = `${streak()} өдөр дараалан`; }
+function renderProgress() {
+  const done = LESSONS.filter(s => prog.best[s.id] != null).length;
+  $('#stats').innerHTML = [[`${done}/${LESSONS.length}`, 'хичээл хийсэн'], [streak(), 'өдөр дараалан'], [prog.sessions || 0, 'нийт дасгал']].map(([n, t]) => `<div class="stat"><div class="n">${n}</div><div class="t">${t}</div></div>`).join('');
+  const all = [...LESSONS, ...lib].filter(s => prog.best[s.id] != null);
+  $('#bars').innerHTML = all.length ? all.map(s => `<div class="bar"><span>${esc(s.title)}</span><i style="width:${prog.best[s.id]}%"></i><b>${prog.best[s.id]}%</b></div>`).join('') : '<p class="mut">Хичээл дуусгахад оноо энд гарна.</p>';
+}
+
+/* ---------- views ---------- */
+let view = 'scan';
+function show(v) {
+  view = v;
+  document.querySelectorAll('.view').forEach(e => e.classList.toggle('on', e.id == 'v-' + v));
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.v == v || (v == 'play' && b.dataset.v == 'lessons')));
+  const slot = document.querySelector(`#v-${v} .kbslot`);
+  if (slot) { slot.appendChild(kbwrap); kbwrap.hidden = false; } else kbwrap.hidden = true;
+  if (v == 'free') { stop(); buildKb(48, 84); requestAnimationFrame(() => scrollKbTo(60)); }
+  if (v == 'lessons') renderLists();
+  if (v == 'progress') renderProgress();
+  if (v != 'play') { stop(); micStop(); }
+  window.scrollTo(0, 0);
+  hot();
+}
+$('#tabs').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (b) show(b.dataset.v); });
+$('#letters').onchange = e => { letters = e.target.checked; buildKb(48, 84); scrollKbTo(60); };
+
+/* ---------- scan ---------- */
+const sampleP = window.claude?.use ? window.claude.use('sample').catch(() => null) : Promise.resolve(null);
+const inClaude = !!window.claude?.use;
+const apiKey = () => store.get('piano.key', '');
+/* Outside Claude: call the Claude API straight from the phone with the user's own key (kept only on this device). */
+async function apiAI() {
+  const key = apiKey(); if (!key) return null;
+  const {default: Anthropic} = await import('./anthropic.js');
+  const client = new Anthropic({apiKey: key, dangerouslyAllowBrowser: true});
+  const toB64 = b => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(',')[1]); fr.readAsDataURL(b); });
+  return async (prompt, opts = {}) => {
+    const content = [];
+    for (const b of opts.images || []) content.push({type: 'image', source: {type: 'base64', media_type: 'image/jpeg', data: await toB64(b)}});
+    content.push({type: 'text', text: prompt});
+    const stream = client.beta.messages.stream({
+      model: 'claude-opus-5-5', max_tokens: 32000,
+      thinking: {type: 'adaptive'}, output_config: {effort: 'medium'},
+      betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
+      messages: [{role: 'user', content}],
+    });
+    let text = '';
+    stream.on('text', d => { text += d; opts.onText?.({text, delta: d}); });
+    const msg = await stream.finalMessage();
+    if (msg.stop_reason === 'refusal') throw {message: 'Claude энэ хүсэлтийг гүйцэтгэхээс татгалзлаа.'};
+    text = msg.content.filter(c => c.type === 'text').map(c => c.text).join('');
+    return {text, truncated: msg.stop_reason === 'max_tokens'};
+  };
+}
+async function getAI() {
+  const s = await sampleP;
+  if (s) { const f = (p, o) => s(p, o); f.limits = () => s.limits?.(); return f; }
+  return apiAI();
+}
+const NO_AI = inClaude ? 'Энэ хуудсанд Claude-ийн тусламж одоогоор нээгдээгүй байна.' : 'Нот уншуулахын тулд "Ахиц" хэсгийн доод талд Claude API түлхүүрээ оруулна уу.';
+let imgs = [];
+const status = (html, err) => { const s = $('#status'); s.innerHTML = html; s.className = 'status on' + (err ? ' err' : ''); };
+function renderThumbs() {
+  $('#thumbs').innerHTML = imgs.map((f, i) => `<div class="thumb ${f.st || ''}"><img src="${f.url}" alt="Зураг ${i + 1}"><b>${i + 1}</b>${reading ? '' : `<button data-rm="${i}" aria-label="Зураг ${i + 1}-г хасах">×</button>`}</div>`).join('');
+  $('#readBtn').disabled = !imgs.length || reading;
+  $('#clearBtn').hidden = !imgs.length || reading;
+  $('#readBtn').textContent = imgs.length > 1 ? `${imgs.length} зургийг унших` : 'Нотыг унших';
+  $('#dropBig').textContent = imgs.length ? '+ Дараагийн зураг нэмэх' : 'Зураг нэмэх';
+}
+$('#file').onchange = e => {
+  for (const f of e.target.files) imgs.push({file: f, url: URL.createObjectURL(f)});
+  e.target.value = ''; $('#status').className = 'status'; renderThumbs();
+};
+$('#thumbs').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (!b || reading) return; const [x] = imgs.splice(+b.dataset.rm, 1); URL.revokeObjectURL(x.url); renderThumbs(); });
+$('#clearBtn').onclick = () => { imgs.forEach(x => URL.revokeObjectURL(x.url)); imgs = []; $('#status').className = 'status'; renderThumbs(); };
+async function shrink(file) {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return new Promise(r => c.toBlob(r, 'image/jpeg', .88));
+}
+const PROMPT = `You are reading a photo of piano sheet music for a learning app.
+Transcribe BOTH hands, across all systems in the image, in playing order: "right" = the treble (upper) staff, "left" = the bass (lower) staff. Apply clefs, key signature and accidentals; merge tied notes into one longer note. Ignore lyrics, fingering numbers, dynamics and pencil marks.
+Both hands must stay aligned: in every measure the durations of "right" add up to the same number of beats as "left" (fill gaps with rests "R"). A full-measure rest = one "R" lasting the whole measure.
+Return ONLY JSON in this exact shape:
+{"title": "piece title if printed, else a short description in Mongolian", "composer": "composer (and lifetime) in Mongolian Cyrillic if known, else empty string", "about": "2-4 short, child-friendly sentences in Mongolian about the piece: who wrote it and when, what the music expresses (mood, story, meaning), and one tip for playing it. If unknown, describe the mood and character you can see from the notation.", "bpm": number (guess from tempo marking, default 90), "timeSignature": "4/4", "right": [{"p": "E4", "d": 1}], "left": [{"p": "C3+G3", "d": 2}]}
+- "p": scientific pitch with letter A-G, optional "#" or "b", octave digit (middle C = C4). A chord joins pitches with "+" (e.g. "C4+E4+G4"). Use "R" for a rest.
+- "d": duration in quarter-note beats: 4 whole, 3 dotted half, 2 half, 1.5 dotted quarter, 1 quarter, 0.75 dotted eighth, 0.5 eighth, 0.25 sixteenth.
+- At most 300 events per hand.
+Always do your best: if the page is dense, blurry, tilted or advanced, still transcribe the measures you can read (start from the top system; small parts you are unsure of may be simplified, e.g. play only the top note of a chord or skip grace notes). In that case add "warning": "one short sentence in Mongolian about what may be inaccurate".
+Return {"error": "short reason in Mongolian"} ONLY if the image contains no music notation at all.`;
+function parseLoose(t) {
+  t = String(t || '').replace(/```(json)?/g, '');
+  const i = t.indexOf('{'); if (i < 0) return null;
+  t = t.slice(i);
+  try { return JSON.parse(t.slice(0, t.lastIndexOf('}') + 1)); } catch {}
+  // cut-off answer: keep the notes that arrived complete
+  const k = t.lastIndexOf('}'); if (k < 0) return null;
+  for (const tail of [']}', '"]}', '}]}']) { try { return JSON.parse(t.slice(0, k + 1) + tail); } catch {} }
+  return null;
+}
+function cleanVoice(a) {
+  return (Array.isArray(a) ? a : []).map(n => {
+    const ps = pitchesOf(String(n?.p || '').replace(/\s/g, ''));
+    return {p: ps.length ? ps.join('+') : 'R', d: Math.min(8, Math.max(.25, +n?.d || 1))};
+  }).slice(0, 400);
+}
+function songFrom(r) {
+  const notes = cleanVoice(r?.right || r?.notes), left = cleanVoice(r?.left);
+  if (!notes.some(n => n.p != 'R') && !left.some(n => n.p != 'R')) return null;
+  return {id: 's' + Date.now(), title: String(r.title || 'Миний нот').slice(0, 80), bpm: Math.min(160, Math.max(40, +r.bpm || 90)), ts: /^\d+\/\d+$/.test(r.timeSignature) ? r.timeSignature : '4/4', notes, left, scanned: true, composer: String(r.composer || '').slice(0, 120), about: String(r.about || '').slice(0, 1200)};
+}
+let reading = false;
+$('#readBtn').onclick = async () => {
+  if (!imgs.length || reading) return;
+  reading = true; imgs.forEach(x => x.st = ''); renderThumbs();
+  const t0 = Date.now(), N = imgs.length;
+  store.set('piano.scanning', t0);
+  const tick = setInterval(() => { const el = document.getElementById('secs'); if (el) el.textContent = Math.round((Date.now() - t0) / 1000); }, 1000);
+  let song = null; const warns = []; let failed = 0;
+  try {
+    const sample = await getAI();
+    if (!sample) throw {message: NO_AI};
+    const lim = await sample.limits?.();
+    if (lim && !lim.images) throw {message: 'Зураг уншуулах боломж энэ төхөөрөмж дээр алга.'};
+    for (let i = 0; i < N; i++) {
+      imgs[i].st = 'busy'; renderThumbs();
+      status(`<span class="spin"></span>Зураг ${i + 1} / ${N}-г уншиж байна… <b id="secs">${Math.round((Date.now() - t0) / 1000)}</b> сек. <span id="got"></span><br><span class="mut">Зураг бүр 1–2 минут болно. Энэ дэлгэцээс гаралгүй хүлээгээрэй.</span>`);
+      try {
+        const blob = await shrink(imgs[i].file);
+        const part = N > 1 ? `\nThis image is part ${i + 1} of ${N} of the same piece, photographed in order.${i ? ' Transcribe only what is in THIS image; it continues right after the previous part. "title", "composer" and "about" may be empty strings.' : ''}` : '';
+        let text = '';
+        const res = await sample(PROMPT + part, {images: [blob], modelTier: 'default', onText: ({text: t}) => {
+          text = t; const g = document.getElementById('got');
+          if (g && t && !/^Thinking/.test(t)) g.textContent = `· ${(t.match(/"p"/g) || []).length} нот`;
+        }});
+        const r = parseLoose(res?.text || text);
+        const s = r && songFrom(r);
+        if (!s) throw new Error(r?.error || 'нот олдсонгүй');
+        if (r.warning) warns.push(`${i + 1}: ${String(r.warning).slice(0, 160)}`);
+        if (!song) { song = s; lib.unshift(song); }
+        else {
+          const len = a => (a || []).reduce((x, n) => x + n.d, 0), L1 = len(song.notes), L2 = len(song.left);
+          if (song.left?.length || s.left?.length) { song.left = song.left || []; if (L1 > L2) song.left.push({p: 'R', d: L1 - L2}); else if (L2 > L1) song.notes.push({p: 'R', d: L2 - L1}); }
+          song.notes = song.notes.concat(s.notes).slice(0, 1500);
+          if (s.left?.length) song.left = song.left.concat(s.left).slice(0, 1500);
+          if (!song.about && s.about) { song.about = s.about; song.composer = s.composer; }
+          if (song.title == 'Миний нот' && s.title) song.title = s.title;
+        }
+        song.warning = warns.join(' · ').slice(0, 300) || undefined;
+        store.set('piano.lib', lib);
+        imgs[i].st = 'done';
+      } catch (e) {
+        if (e?.code == 'rate_limited' || e?.code == 'not_granted') throw e;
+        imgs[i].st = 'fail'; failed++; warns.push(`${i + 1}-р зургийг уншиж чадсангүй`);
+      }
+      renderThumbs();
+    }
+    if (!song) throw {message: 'Зурагнаас нот уншиж чадсангүй. Илүү тод, ойроос, шулуун зураг оролдоорой.'};
+    song.warning = warns.join(' · ').slice(0, 300) || undefined;
+    store.set('piano.lib', lib);
+    status(`Бэлэн! "${esc(song.title)}" — ${(song.notes.length + (song.left || []).length)} нот, ${N - failed}/${N} зураг. Хичээл → Миний нотууд хэсэгт хадгаллаа.${warns.length ? '<br><span class="mut">⚠ ' + esc(warns.join(' · ')) + '</span>' : ''}`, failed > 0);
+    openSong(song);
+  } catch (e) {
+    const msg = e?.code == 'rate_limited' ? 'Хэт олон хүсэлт илгээлээ. Хэсэг хүлээгээд дахин оролдоорой.'
+      : e?.code == 'not_granted' ? 'Claude-д хандах зөвшөөрөл олгогдоогүй байна.'
+      : (e?.message || 'Алдаа гарлаа.');
+    status(esc(msg) + (e?.code ? ` <span class="mut">(${esc(e.code)})</span>` : '') + (song ? `<br>Уншсан хэсэг (${song.notes.length} нот) Миний нотууд-д хадгалагдсан.` : ''), true);
+  } finally {
+    clearInterval(tick); reading = false; store.set('piano.scanning', 0); renderThumbs();
+  }
+};
+function checkInterrupted() {
+  const t = store.get('piano.scanning', 0);
+  if (t && Date.now() - t < 10 * 60000) status('Өмнөх уншилт дуусахаас өмнө тасарчээ (апп хаагдсан эсвэл дэлгэц солигдсон бололтой). Зургаа дахин сонгоод "Нотыг унших" дарж, дуустал энэ дэлгэц дээр хүлээгээрэй.', true);
+  store.set('piano.scanning', 0);
+}
+
+/* ---------- about ---------- */
+function renderAbout(s) {
+  const b = $('#aboutBody');
+  if (s.about) { b.innerHTML = (s.composer ? `<div class="who">${esc(s.composer)}</div>` : '') + `<p>${esc(s.about)}</p>`; return; }
+  b.innerHTML = '<p class="mut">Тайлбар алга байна.</p><button class="btn alt" id="aboutBtn">Claude-оос тайлбар авах</button><p></p>';
+  $('#aboutBtn').onclick = async () => {
+    b.innerHTML = '<p><span class="spin"></span>Тайлбар бэлдэж байна…</p>';
+    try {
+      const sample = await getAI(); if (!sample) throw 0;
+      const mel = s.notes.slice(0, 60).map(n => n.p).join(' ');
+      const r = parseLoose((await sample(`A child is learning this piano piece. Title: "${s.title}". First notes of the melody: ${mel}.\nReturn ONLY JSON: {"composer": "composer and lifetime in Mongolian Cyrillic if you recognise the piece, else empty string", "about": "2-4 short child-friendly sentences in Mongolian: who wrote it and when, what the music expresses, one tip for playing it. If you do not recognise it, say so briefly and describe its mood from the notes."}`)).text);
+      s.composer = String(r?.composer || '').slice(0, 120); s.about = String(r?.about || '').slice(0, 1200);
+      if (!s.about) throw 0;
+      store.set('piano.lib', lib); renderAbout(s);
+    } catch { b.innerHTML = '<p class="mut">Тайлбар авч чадсангүй. Дараа дахин оролдоорой.</p>'; }
+  };
+}
+
+/* ---------- reminders ---------- */
+function calUrl() {
+  const [h, m] = ($('#rTime').value || '18:00').split(':').map(Number);
+  const d = new Date(); d.setHours(h, m, 0, 0);
+  const e = new Date(d.getTime() + 20 * 60000);
+  const f = x => `${x.getFullYear()}${String(x.getMonth() + 1).padStart(2, '0')}${String(x.getDate()).padStart(2, '0')}T${String(x.getHours()).padStart(2, '0')}${String(x.getMinutes()).padStart(2, '0')}00`;
+  const q = new URLSearchParams({action: 'TEMPLATE', text: 'Төгөлдөр хуурын дасгал 🎹', details: 'Өнөөдрийн дасгал: аяаа 3 удаа сонсоод, өөрөө 2 удаа тоглоорой.', dates: `${f(d)}/${f(e)}`, recur: 'RRULE:FREQ=DAILY'});
+  return 'https://calendar.google.com/calendar/render?' + q;
+}
+function updRemind() { prog.remind = $('#rTime').value; store.set('piano.prog', prog); $('#calLink').href = calUrl(); }
+$('#rTime').addEventListener('input', updRemind);
+$('#calLink').addEventListener('click', updRemind);
+function banner() {
+  const t = prog.remind; const el = $('#banner');
+  if (!t || prog.days.includes(today())) { el.classList.remove('on'); return; }
+  const [h, m] = t.split(':').map(Number), now = new Date();
+  if (now.getHours() * 60 + now.getMinutes() >= h * 60 + m) { el.textContent = `Дасгалын цаг (${t}) боллоо! Өнөөдөр хараахан дасгал хийгээгүй байна. Нэг дуу тоглоод цувралаа үргэлжлүүлээрэй.`; el.classList.add('on'); }
+}
+
+/* ---------- restore ---------- */
+function hot() { window.claude?.hot?.snapshot?.(() => ({view, songId: song?.id || null})); }
+function start(d) {
+  renderLists(); updStreak(); checkInterrupted();
+  if (!inClaude) {
+    $('#keyBox').hidden = false;
+    if (apiKey()) { $('#apiKey').placeholder = 'Хадгалсан ✓ (солих бол шинээр оруулна)'; }
+    $('#keySave').onclick = () => { const v = $('#apiKey').value.trim(); if (!v) return; store.set('piano.key', v); $('#apiKey').value = ''; $('#apiKey').placeholder = 'Хадгалсан ✓ (солих бол шинээр оруулна)'; $('#keyTxt').textContent = 'Түлхүүр хадгалагдлаа. Одоо нот уншуулж болно.'; };
+  }
+  if (prog.remind) $('#rTime').value = prog.remind;
+  $('#calLink').href = calUrl(); banner(); setInterval(banner, 60000);
+  const s = d?.songId && findSong(d.songId);
+  if (d?.view == 'play' && s) openSong(s); else show(d?.view && d.view != 'play' ? d.view : 'scan');
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
