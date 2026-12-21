@@ -76,6 +76,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--wine2)}
 .tabs button svg{width:24px;height:24px}
 .tabs button.on{color:var(--wine2);font-weight:700}
 .hero{display:grid;gap:14px}
+.keyin{flex:1;font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:4px 10px}
 .thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:10px}
 .thumb{position:relative;border-radius:12px;overflow:hidden;border:2px solid var(--line);aspect-ratio:3/4;background:var(--soft)}
 .thumb img{width:100%;height:100%;object-fit:cover;display:block}
@@ -182,11 +183,14 @@ input[type=time]{font:inherit;font-size:16px;min-height:44px;border-radius:10px;
       <p class="note">Товч дарахад Google Календарь нээгдэнэ. "Хадгалах" дарвал утас тань өдөр бүр энэ цагт мэдэгдэл өгнө. Мөн энэ цаг өнгөрсөн ч дасгал хийгээгүй бол апп нээхэд сануулна.</p>
     </div>
     <div id="keyBox" hidden>
-      <h3>Claude API түлхүүр</h3>
+      <h3>Нот уншуулах түлхүүр</h3>
       <div class="remind">
-        <p>Нотын зураг уншуулах, тайлбар авахад хэрэгтэй. Түлхүүр зөвхөн энэ утсан дээр хадгалагдана.</p>
-        <div class="row"><input type="password" id="apiKey" placeholder="sk-ant-..." autocomplete="off" style="flex:1;font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:4px 10px"> <button class="btn" id="keySave">Хадгалах</button></div>
-        <p class="note" id="keyTxt">Түлхүүрийг <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com</a> хуудаснаас авна. Нэг зураг уншуулахад ойролцоогоор 5–15 цент зарцуулна.</p>
+        <p><b>Google Gemini</b> (санал болгож байна, үнэгүй хязгаартай)</p>
+        <div class="row"><input type="password" id="gKey" placeholder="AIza..." autocomplete="off" class="keyin"> <button class="btn" id="gSave">Хадгалах</button></div>
+        <p class="note" id="gTxt">Түлхүүрийг <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> хуудаснаас Google бүртгэлээрээ нэвтэрч "Create API key" дарж авна.</p>
+        <p style="margin-top:16px"><b>Эсвэл Claude</b></p>
+        <div class="row"><input type="password" id="apiKey" placeholder="sk-ant-..." autocomplete="off" class="keyin"> <button class="btn alt" id="keySave">Хадгалах</button></div>
+        <p class="note" id="keyTxt">Түлхүүрийг <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com</a> хуудаснаас авна. Хоёуланг нь оруулбал Google-ийг ашиглана. Түлхүүрүүд зөвхөн энэ утсан дээр хадгалагдана.</p>
       </div>
     </div>
     <p class="note">Ахиц энэ төхөөрөмжийн хөтөч дээр хадгалагдана.</p>
@@ -661,12 +665,33 @@ async function apiAI() {
     return {text, truncated: msg.stop_reason === 'max_tokens'};
   };
 }
+/* Google Gemini (key from aistudio.google.com, kept only on this device) */
+const gKey = () => store.get('piano.gkey', '');
+function geminiAI() {
+  const key = gKey(); if (!key) return null;
+  const toB64 = b => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(',')[1]); fr.readAsDataURL(b); });
+  return async (prompt, opts = {}) => {
+    const parts = [];
+    for (const b of opts.images || []) parts.push({inline_data: {mime_type: 'image/jpeg', data: await toB64(b)}});
+    parts.push({text: prompt});
+    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent', {
+      method: 'POST', headers: {'Content-Type': 'application/json', 'x-goog-api-key': key},
+      body: JSON.stringify({contents: [{role: 'user', parts}], generationConfig: {responseMimeType: 'application/json', maxOutputTokens: 32000}}),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) throw {message: res.status == 400 && /API key/i.test(j?.error?.message || '') ? 'Google API түлхүүр буруу байна. Ахиц хэсэгт шалгана уу.' : res.status == 429 ? 'Google-ийн үнэгүй хязгаар түр дууслаа. Хэсэг хүлээгээд дахин оролдоорой.' : 'Google API алдаа: ' + (j?.error?.message || res.status)};
+    const c = j.candidates?.[0];
+    const text = (c?.content?.parts || []).filter(x => !x.thought).map(x => x.text || '').join('');
+    opts.onText?.({text, delta: text});
+    return {text, truncated: c?.finishReason == 'MAX_TOKENS'};
+  };
+}
 async function getAI() {
   const s = await sampleP;
   if (s) { const f = (p, o) => s(p, o); f.limits = () => s.limits?.(); return f; }
-  return apiAI();
+  return geminiAI() || apiAI();
 }
-const NO_AI = inClaude ? 'Энэ хуудсанд Claude-ийн тусламж одоогоор нээгдээгүй байна.' : 'Нот уншуулахын тулд "Ахиц" хэсгийн доод талд Claude API түлхүүрээ оруулна уу.';
+const NO_AI = inClaude ? 'Энэ хуудсанд Claude-ийн тусламж одоогоор нээгдээгүй байна.' : 'Нот уншуулахын тулд "Ахиц" хэсгийн доод талд Google (Gemini) эсвэл Claude API түлхүүрээ оруулна уу.';
 let imgs = [];
 const status = (html, err) => { const s = $('#status'); s.innerHTML = html; s.className = 'status on' + (err ? ' err' : ''); };
 function renderThumbs() {
@@ -829,7 +854,10 @@ function start(d) {
   renderLists(); updStreak(); checkInterrupted();
   if (!inClaude) {
     $('#keyBox').hidden = false;
-    if (apiKey()) { $('#apiKey').placeholder = 'Хадгалсан ✓ (солих бол шинээр оруулна)'; }
+    const SAVED = 'Хадгалсан ✓ (солих бол шинээр оруулна)';
+    if (apiKey()) $('#apiKey').placeholder = SAVED;
+    if (gKey()) $('#gKey').placeholder = SAVED;
+    $('#gSave').onclick = () => { const v = $('#gKey').value.trim(); if (!v) return; store.set('piano.gkey', v); $('#gKey').value = ''; $('#gKey').placeholder = SAVED; $('#gTxt').textContent = 'Google түлхүүр хадгалагдлаа. Одоо нот уншуулж болно.'; };
     $('#keySave').onclick = () => { const v = $('#apiKey').value.trim(); if (!v) return; store.set('piano.key', v); $('#apiKey').value = ''; $('#apiKey').placeholder = 'Хадгалсан ✓ (солих бол шинээр оруулна)'; $('#keyTxt').textContent = 'Түлхүүр хадгалагдлаа. Одоо нот уншуулж болно.'; };
   }
   if (prog.remind) $('#rTime').value = prog.remind;
