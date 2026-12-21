@@ -76,6 +76,13 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--wine2)}
 .tabs button svg{width:24px;height:24px}
 .tabs button.on{color:var(--wine2);font-weight:700}
 .hero{display:grid;gap:14px}
+.lvlpick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.lvlpick button{min-height:56px;border-radius:12px;border:2px solid var(--line);background:var(--bg);font-weight:700;font-size:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.lvlpick button b{font-size:20px;line-height:1}.lvlpick button.on{border-color:var(--wine2);background:var(--wine);color:#fff}
+.grp{margin:16px 0}.grp>summary{min-height:44px;display:flex;align-items:center;gap:8px;font-weight:800;font-size:18px;cursor:pointer}
+.tag{font-size:12px;font-weight:700;border-radius:99px;padding:2px 8px;background:var(--acc);color:#1d1114}
+.badge{display:inline-block;font-size:12px;font-weight:700;border-radius:99px;padding:2px 8px;background:var(--soft);border:1px solid var(--line);color:var(--wine2);width:max-content}
+.lvlnote{margin:8px 0;padding:10px 12px;border-radius:12px;background:var(--soft);font-size:14px;display:none}.lvlnote.on{display:block}
 .keyin{flex:1;font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:4px 10px}
 .thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:10px}
 .thumb{position:relative;border-radius:12px;overflow:hidden;border:2px solid var(--line);aspect-ratio:3/4;background:var(--soft)}
@@ -126,16 +133,17 @@ input[type=time]{font:inherit;font-size:16px;min-height:44px;border-radius:10px;
 
   <section class="view" id="v-lessons">
     <h2>Хичээлүүд</h2>
-    <p class="mut">Эхлэн суралцагчдад зориулсан дасгалууд. Нэгийг сонгоод сонсох, дараа нь өөрөө тоглох.</p>
-    <div class="cards" id="lessonList"></div>
-    <h3>Миний нотууд</h3>
-    <div class="cards" id="libList"></div>
+    <p class="mut">Түвшингээ сонгоод тохирох дуунаас эхэл. Дараа нь өөрчилж болно.</p>
+    <div class="lvlpick" id="lvlPick"></div>
+    <p class="mut" id="lvlHelp"></p>
+    <div id="lessonList"></div>
   </section>
 
   <section class="view" id="v-play">
     <button class="back" id="backBtn">‹ Буцах</button>
     <h2 id="songTitle">Дуу</h2>
     <div class="mut" id="songMeta"></div>
+    <div class="lvlnote" id="lvlNote"></div>
     <div class="staffbox" id="staffbox"></div>
     <div class="fb" id="fb" aria-live="polite"></div>
     <div class="ctl">
@@ -222,11 +230,12 @@ const solOf = p => { const m = RX.exec(p); return m ? SOL[m[1]] + (m[2]=='#'?'�
 /* ---------- songs ---------- */
 const S = (str) => str.trim().split(/\s+/).map(t => { const [p,d] = t.split(':'); return {p, d: d ? +d : 1}; });
 const LESSONS = [
-  {id:'scale', title:'До-мажор гамма', lvl:'1-р түвшин · Нотын нэрс', composer:'Хөгжмийн үндэс', about:'До-мажор гамма бол зөвхөн цагаан товчнуудаас бүрдэх хамгийн энгийн гамма. Олон зуун аялгуу энэ 7 нот дээр тулгуурладаг. Баруун гараар 1-2-3 хуруугаар До-Ре-Ми тоглоод эрхий хуруугаа доогуур нь оруулж Фа-гаас 1-2-3-4-5 гэж үргэлжлүүлнэ.', bpm:80, ts:'4/4', notes:S('C4 D4 E4 F4 G4 A4 B4 C5 B4 A4 G4 F4 E4 D4 C4:2')},
-  {id:'mary', title:'Бяцхан хурга', lvl:'1-р түвшин · 3 нот', composer:'Америкийн хүүхдийн дуу, 1830 он', about:'Үгийг нь Сара Жозефа Хэйл бичсэн. Сургууль руу эзнээ дагаж очсон хурганы тухай хөгжилтэй дуу. Ердөө Ми, Ре, До, Соль гэсэн цөөн нотоос бүрддэг тул эхлэн суралцагчдын анхны дуу болдог.', bpm:100, ts:'4/4', notes:S('E4 D4 C4 D4 E4 E4 E4:2 D4 D4 D4:2 E4 G4 G4:2 E4 D4 C4 D4 E4 E4 E4 E4 D4 D4 E4 D4 C4:4')},
-  {id:'twinkle', title:'Гялалзаж гялалз, од минь', lvl:'2-р түвшин · 6 нот', composer:'Францын ардын ая, 18-р зуун', about:'Ая нь Францын "Ah! vous dirai-je, maman" дуунаас гаралтай. Моцарт энэ аяар 12 хувилбар (вариаци) бичсэн. Англи үгийг Жэйн Тейлор 1806 онд бичжээ. Шөнийн тэнгэрийн одыг гайхан биширсэн хүүхдийн сэтгэлийг илэрхийлдэг.', bpm:100, ts:'4/4', notes:S('C4 C4 G4 G4 A4 A4 G4:2 F4 F4 E4 E4 D4 D4 C4:2 G4 G4 F4 F4 E4 E4 D4:2 G4 G4 F4 F4 E4 E4 D4:2 C4 C4 G4 G4 A4 A4 G4:2 F4 F4 E4 E4 D4 D4 C4:2')},
-  {id:'ode', title:'Баярын дуулал (Бетховен)', lvl:'2-р түвшин · 5 нот', composer:'Людвиг ван Бетховен (1770–1827)', about:'Бетховены 9-р симфонийн (1824) төгсгөлийн хэсгийн гол аялгуу. Фридрих Шиллерийн шүлгээр хүн бүр ах дүү, баяр баясгалан хүн төрөлхтнийг нэгтгэнэ гэсэн санааг магтдаг. Бетховен үүнийг бичихдээ бараг бүрэн дүлий болсон байжээ. Өнөөдөр Европын холбооны сүлд дуу.', bpm:110, ts:'4/4', notes:S('E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 E4:1.5 D4:0.5 D4:2 E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 D4:1.5 C4:0.5 C4:2')},
-  {id:'quiz', title:'Нот таних тест', lvl:'Тест · 10 асуулт', quiz:true, about:'Нотын шугам дээрх нотыг хараад төгөлдөр хуур дээр олох нь нот уншиж сурах хамгийн хурдан арга.', bpm:90, ts:'4/4', notes:[]},
+  {id:'scale', title:'До-мажор гамма', level:1, composer:'Хөгжмийн үндэс', about:'До-мажор гамма бол зөвхөн цагаан товчнуудаас бүрдэх хамгийн энгийн гамма. Олон зуун аялгуу энэ 7 нот дээр тулгуурладаг. Баруун гараар 1-2-3 хуруугаар До-Ре-Ми тоглоод эрхий хуруугаа доогуур нь оруулж Фа-гаас 1-2-3-4-5 гэж үргэлжлүүлнэ.', bpm:80, ts:'4/4', notes:S('C4 D4 E4 F4 G4 A4 B4 C5 B4 A4 G4 F4 E4 D4 C4:2')},
+  {id:'mary', title:'Бяцхан хурга', level:1, composer:'Америкийн хүүхдийн дуу, 1830 он', about:'Үгийг нь Сара Жозефа Хэйл бичсэн. Сургууль руу эзнээ дагаж очсон хурганы тухай хөгжилтэй дуу. Ердөө Ми, Ре, До, Соль гэсэн цөөн нотоос бүрддэг тул эхлэн суралцагчдын анхны дуу болдог.', bpm:100, ts:'4/4', notes:S('E4 D4 C4 D4 E4 E4 E4:2 D4 D4 D4:2 E4 G4 G4:2 E4 D4 C4 D4 E4 E4 E4 E4 D4 D4 E4 D4 C4:4')},
+  {id:'twinkle', title:'Гялалзаж гялалз, од минь', level:2, composer:'Францын ардын ая, 18-р зуун', about:'Ая нь Францын "Ah! vous dirai-je, maman" дуунаас гаралтай. Моцарт энэ аяар 12 хувилбар (вариаци) бичсэн. Англи үгийг Жэйн Тейлор 1806 онд бичжээ. Шөнийн тэнгэрийн одыг гайхан биширсэн хүүхдийн сэтгэлийг илэрхийлдэг.', bpm:100, ts:'4/4', notes:S('C4 C4 G4 G4 A4 A4 G4:2 F4 F4 E4 E4 D4 D4 C4:2 G4 G4 F4 F4 E4 E4 D4:2 G4 G4 F4 F4 E4 E4 D4:2 C4 C4 G4 G4 A4 A4 G4:2 F4 F4 E4 E4 D4 D4 C4:2')},
+  {id:'ode', title:'Баярын дуулал (Бетховен)', level:2, composer:'Людвиг ван Бетховен (1770–1827)', about:'Бетховены 9-р симфонийн (1824) төгсгөлийн хэсгийн гол аялгуу. Фридрих Шиллерийн шүлгээр хүн бүр ах дүү, баяр баясгалан хүн төрөлхтнийг нэгтгэнэ гэсэн санааг магтдаг. Бетховен үүнийг бичихдээ бараг бүрэн дүлий болсон байжээ. Өнөөдөр Европын холбооны сүлд дуу.', bpm:110, ts:'4/4', notes:S('E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 E4:1.5 D4:0.5 D4:2 E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 D4:1.5 C4:0.5 C4:2')},
+  {id:'elise', title:'Элизад зориулсан (Бетховен), эхлэл', level:3, composer:'Людвиг ван Бетховен (1770–1827)', about:'1810 оны орчим бичигдсэн, Бетховены хамгийн алдартай бяцхан төгөлдөр хуурын бүтээл. "Элиза" хэн байсан нь одоо болтол нууц хэвээр. Хоёр ойр ноти (Ми ба Ре♯) дахин дахин солигдож аяыг бөмбөлөг мэт эргэлдүүлдэг. Хуруугаа хөнгөн, нам дууны түвшинд, хурдлалгүй тоглоорой.', bpm:70, ts:'3/8', notes:S('E5:.5 D#5:.5 E5:.5 D#5:.5 E5:.5 B4:.5 D5:.5 C5:.5 A4:1.5 R:.5 C4:.5 E4:.5 A4:.5 B4:1.5 R:.5 E4:.5 G#4:.5 B4:.5 C5:1.5')},
+  {id:'quiz', title:'Нот таних тест', level:1, lvl:'Тест · 10 асуулт', quiz:true, about:'Нотын шугам дээрх нотыг хараад төгөлдөр хуур дээр олох нь нот уншиж сурах хамгийн хурдан арга.', bpm:90, ts:'4/4', notes:[]},
 ];
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
@@ -234,6 +243,17 @@ const store = {
 };
 let lib = store.get('piano.lib', []);
 let prog = store.get('piano.prog', {best:{}, days:[], sessions:0});
+const LEVELS = [null, 'Эхлэгч', 'Суурь', 'Дунд', 'Ахисан'];
+const LEVEL_HELP = ['', '5 хуруу нэг байрлалд, урт нотууд', 'Гар байрлал солигдоно, хоёр гар хялбар', 'Хурдан нот, ♯/♭, хоёр гар тусдаа', 'Хурдан давхцал, нарийн аккорд, олон дэв'];
+function estLevel(s) {
+  const ev = [...(s.notes || []), ...(s.left || [])], ps = ev.flatMap(n => String(n.p).split('+')).filter(x => RX.test(x));
+  if (!ps.length) return 2;
+  const ms = ps.map(toMidi), span = Math.max(...ms) - Math.min(...ms), acc = ps.filter(x => x[1] == '#' || x[1] == 'b').length / ps.length;
+  const fast = ev.filter(n => n.d <= .5).length / ev.length, chords = ev.filter(n => String(n.p).includes('+')).length / ev.length, left = (s.left || []).some(n => n.p != 'R');
+  let sc = 0; sc += span > 12 ? 1 : 0; sc += span > 24 ? 1 : 0; sc += acc > .05 ? 1 : 0; sc += acc > .2 ? 1 : 0; sc += fast > .15 ? 1 : 0; sc += fast > .5 ? 1 : 0; sc += chords > .1 ? 1 : 0; sc += left ? 1 : 0;
+  return sc <= 1 ? 1 : sc <= 3 ? 2 : sc <= 5 ? 3 : 4;
+}
+const lvlOf = s => s.level || (s.level = estLevel(s));
 const findSong = id => LESSONS.find(s => s.id == id) || lib.find(s => s.id == id);
 
 /* ---------- audio ---------- */
@@ -410,6 +430,14 @@ function openSong(s) {
   $('#handLbl').hidden = !two; $('#hand').value = 'B';
   $('#tempo').value = bpm; $('#tempoV').textContent = bpm;
   $('#songTitle').textContent = s.title;
+  const lv = s.quiz ? 0 : lvlOf(s), me = prog.level || 0, ln = $('#lvlNote');
+  if (lv) {
+    let t = `Түвшин: <b>${LEVELS[lv]}</b> (${lv}/4)${s.levelWhy ? ' · ' + esc(s.levelWhy) : ''}.`;
+    if (me && lv > me) { t += ` Энэ дуу таны түвшнээс (${LEVELS[me]}) хүнд тул удаан хурдаар, нэг гараар эхэлээрэй.`; bpm = Math.max(40, Math.round(bpm * .7)); $('#tempo').value = bpm; $('#tempoV').textContent = bpm; }
+    else if (me && lv < me) t += ' Энэ дуу таны түвшнээс хялбар, сайн дасгал болно.';
+    else if (!me) t += ' Хичээл хэсэгт өөрийн түвшнээ сонгоорой.';
+    ln.innerHTML = t; ln.classList.add('on');
+  } else ln.classList.remove('on');
   const cnt = allEvents(song).filter(e => e.ps.length).length;
   $('#songMeta').textContent = s.quiz ? 'Нотын шугам дээрх нотыг төгөлдөр хуур дээр олж дар.' : `${cnt} нот · ${two ? 'хоёр гар' : 'баруун гар'} · ${song.ts || '4/4'}${s.scanned ? ' · зурагнаас уншсан' : ''}${s.warning ? ' · ⚠ ' + s.warning : ''}`;
   $('#playBtn').hidden = !!s.quiz;
@@ -590,13 +618,21 @@ $('#backBtn').onclick = () => { stop(); show('lessons'); };
 
 /* ---------- lists ---------- */
 function card(s, del) {
-  const b = prog.best[s.id];
-  return `<div class="card" role="button" tabindex="0" data-id="${esc(s.id)}"><b>${esc(s.title)}</b><span class="lvl">${esc(s.lvl || ((s.notes?.length || 0) + ' нот · зурагнаас'))}</span>${b != null ? `<span class="best">Шилдэг: ${b}%</span>` : ''}${del ? `<button class="del" data-del="${esc(s.id)}" aria-label="Устгах">×</button>` : ''}</div>`;
+  const b = prog.best[s.id], lv = lvlOf(s);
+  return `<div class="card" role="button" tabindex="0" data-id="${esc(s.id)}"><b>${esc(s.title)}</b><span class="badge">${LEVELS[lv]}${s.scanned ? ' · зурагнаас' : ''}</span>${b != null ? `<span class="best">Шилдэг: ${b}%</span>` : ''}${del ? `<button class="del" data-del="${esc(s.id)}" aria-label="Устгах">×</button>` : ''}</div>`;
 }
 function renderLists() {
-  $('#lessonList').innerHTML = LESSONS.map(s => card(s)).join('');
-  $('#libList').innerHTML = lib.length ? lib.map(s => card(s, true)).join('') : '<p class="mut">Нотын зураг уншуулахад энд хадгалагдана.</p>';
+  const me = prog.level || 0;
+  $('#lvlPick').innerHTML = [1, 2, 3, 4].map(n => `<button data-lvl="${n}" class="${me == n ? 'on' : ''}"><b>${n}</b>${LEVELS[n]}</button>`).join('');
+  $('#lvlHelp').textContent = me ? `${LEVELS[me]}: ${LEVEL_HELP[me]}` : 'Түвшингээ сонгоно уу.';
+  const all = [...LESSONS, ...lib].map(x => [x, lvlOf(x)]);
+  $('#lessonList').innerHTML = [1, 2, 3, 4].map(n => {
+    const items = all.filter(([, l]) => l == n).map(([x]) => card(x, !LESSONS.includes(x))).join('');
+    const open = !me || n == me || n == me + 1 ? ' open' : '';
+    return `<details class="grp"${n == me ? ' open' : open}><summary>${n}. ${LEVELS[n]}${n == me ? ' <span class="tag">таны түвшин</span>' : ''}</summary>${items ? `<div class="cards">${items}</div>` : '<p class="mut">Энэ түвшинд дуу алга. Нотын зураг уншуулж нэмээрэй.</p>'}</details>`;
+  }).join('');
 }
+$('#lvlPick').addEventListener('click', e => { const b = e.target.closest('[data-lvl]'); if (!b) return; prog.level = +b.dataset.lvl; store.set('piano.prog', prog); renderLists(); });
 document.addEventListener('click', e => {
   const d = e.target.closest('[data-del]');
   if (d) { lib = lib.filter(s => s.id != d.dataset.del); store.set('piano.lib', lib); renderLists(); return; }
@@ -724,10 +760,11 @@ const PROMPT = `You are reading a photo of piano sheet music for a learning app.
 Transcribe BOTH hands, across all systems in the image, in playing order: "right" = the treble (upper) staff, "left" = the bass (lower) staff. Apply clefs, key signature and accidentals; merge tied notes into one longer note. Ignore lyrics, fingering numbers, dynamics and pencil marks.
 Both hands must stay aligned: in every measure the durations of "right" add up to the same number of beats as "left" (fill gaps with rests "R"). A full-measure rest = one "R" lasting the whole measure.
 Return ONLY JSON in this exact shape:
-{"title": "piece title if printed, else a short description in Mongolian", "composer": "composer (and lifetime) in Mongolian Cyrillic if known, else empty string", "about": "2-4 short, child-friendly sentences in Mongolian about the piece: who wrote it and when, what the music expresses (mood, story, meaning), and one tip for playing it. If unknown, describe the mood and character you can see from the notation.", "bpm": number (guess from tempo marking, default 90), "timeSignature": "4/4", "right": [{"p": "E4", "d": 1}], "left": [{"p": "C3+G3", "d": 2}]}
+{"title": "piece title if printed, else a short description in Mongolian", "composer": "composer (and lifetime) in Mongolian Cyrillic if known, else empty string", "about": "2-4 short, child-friendly sentences in Mongolian about the piece: who wrote it and when, what the music expresses (mood, story, meaning), and one tip for playing it. If unknown, describe the mood and character you can see from the notation.", "bpm": number (guess from tempo marking, default 90), "level": 1, "levelWhy": "one short Mongolian sentence explaining the level", "timeSignature": "4/4", "right": [{"p": "E4", "d": 1}], "left": [{"p": "C3+G3", "d": 2}]}
 - "p": scientific pitch with letter A-G, optional "#" or "b", octave digit (middle C = C4). A chord joins pitches with "+" (e.g. "C4+E4+G4"). Use "R" for a rest.
 - "d": duration in quarter-note beats: 4 whole, 3 dotted half, 2 half, 1.5 dotted quarter, 1 quarter, 0.75 dotted eighth, 0.5 eighth, 0.25 sixteenth.
 - At most 300 events per hand.
+- "level": difficulty of the piece for a learner, integer 1-4. 1 = beginner (five-finger position, quarter/half/whole notes, hands rarely together); 2 = elementary (some hand position shifts, simple chords, easy two-hand coordination); 3 = intermediate (eighth/sixteenth notes, sharps/flats, independent hands, wider range); 4 = advanced (fast passages, dense chords, key changes, large leaps).
 Always do your best: if the page is dense, blurry, tilted or advanced, still transcribe the measures you can read (start from the top system; small parts you are unsure of may be simplified, e.g. play only the top note of a chord or skip grace notes). In that case add "warning": "one short sentence in Mongolian about what may be inaccurate".
 Return {"error": "short reason in Mongolian"} ONLY if the image contains no music notation at all.`;
 function parseLoose(t) {
@@ -749,7 +786,8 @@ function cleanVoice(a) {
 function songFrom(r) {
   const notes = cleanVoice(r?.right || r?.notes), left = cleanVoice(r?.left);
   if (!notes.some(n => n.p != 'R') && !left.some(n => n.p != 'R')) return null;
-  return {id: 's' + Date.now(), title: String(r.title || 'Миний нот').slice(0, 80), bpm: Math.min(160, Math.max(40, +r.bpm || 90)), ts: /^\d+\/\d+$/.test(r.timeSignature) ? r.timeSignature : '4/4', notes, left, scanned: true, composer: String(r.composer || '').slice(0, 120), about: String(r.about || '').slice(0, 1200)};
+  const lv = Math.round(+r.level);
+  return {id: 's' + Date.now(), level: lv >= 1 && lv <= 4 ? lv : 0, levelWhy: String(r.levelWhy || '').slice(0, 160), title: String(r.title || 'Миний нот').slice(0, 80), bpm: Math.min(160, Math.max(40, +r.bpm || 90)), ts: /^\d+\/\d+$/.test(r.timeSignature) ? r.timeSignature : '4/4', notes, left, scanned: true, composer: String(r.composer || '').slice(0, 120), about: String(r.about || '').slice(0, 1200)};
 }
 async function sha(blob) {
   const d = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
@@ -800,6 +838,7 @@ $('#readBtn').onclick = async () => {
         if (r.warning) warns.push(`${i + 1}: ${String(r.warning).slice(0, 160)}`);
         if (!song) { song = s; song.thumbs = []; lib.unshift(song); }
         if (s.thumb) { song.thumbs.push(s.thumb); delete s.thumb; }
+        if (song !== s) { if (s.level > (song.level || 0)) { song.level = s.level; song.levelWhy = s.levelWhy || song.levelWhy; } }
         else {
           const len = a => (a || []).reduce((x, n) => x + n.d, 0), L1 = len(song.notes), L2 = len(song.left);
           if (song.left?.length || s.left?.length) { song.left = song.left || []; if (L1 > L2) song.left.push({p: 'R', d: L1 - L2}); else if (L2 > L1) song.notes.push({p: 'R', d: L2 - L1}); }
