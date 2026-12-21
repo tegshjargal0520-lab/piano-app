@@ -493,26 +493,32 @@ function playAll(loop) {
 function practice() {
   stop(); if (song.quiz) song.notes = makeQuiz();
   groups = buildGroups(song, song.quiz ? 'R' : handSel());
-  mode = 'prac'; gi = 0; mistakes = 0; pressed = new Set();
+  mode = 'prac'; gi = 0; mistakes = 0; pressed = new Set(); missed = {};
   $('#result').classList.remove('on');
   fb.className = 'fb'; fb.textContent = song.quiz ? 'Энэ ямар нот вэ? Төгөлдөр хуур дээр дар.' : 'Тодорсон товчнуудыг дараарай. Аккордын бүх товчийг дарна.';
   audio(); render();
 }
+const nameOf = m => { const n = NAMES[((m % 12) + 12) % 12], o = Math.floor(m / 12) - 1; return `${n.length == 1 ? SOL[n] : SOL[n[0]] + '♯'} (${n}${o})`; };
+let missed = {};
 function onKey(m, mic) {
   if (!song || mode != 'prac' || !$('#v-play').classList.contains('on')) { if ($('#v-free').classList.contains('on')) { const n = NAMES[m % 12], o = Math.floor(m / 12) - 1; $('#freeNote').textContent = `${n.length == 1 ? SOL[n] : n} · ${n}${o}`; } return; }
   const g = groups[gi]; if (!g) return;
-  const hit = mic ? g.ms.find(w => (w - m) % 12 == 0) : g.ms.find(w => w == m);
+  const hit = g.ms.find(w => mic ? (w - m) % 12 == 0 : w == m);
   if (hit != null) {
     flash(m, 'ok', 250);
     pressed.add(hit);
+    if (mic) g.ms.forEach(w => pressed.add(w)); /* a phone mic hears one pitch at a time: one note of a chord is enough */
     if (!mic && g.ms.some(w => !pressed.has(w))) { fb.className = 'fb good'; fb.textContent = 'Үргэлжлүүл, аккордын бусад товч…'; render(); return; }
-    fb.className = 'fb good'; fb.textContent = song.quiz ? `Зөв! ${solOf(g.ps[0])} (${g.ps[0]})` : 'Сайн байна!';
+    fb.className = 'fb good'; fb.textContent = song.quiz ? `Зөв! ${solOf(g.ps[0])} (${g.ps[0]})` : (mic && g.ms.length > 1 ? 'Сайн байна! (аккордоос нэг нотыг сонслоо)' : 'Сайн байна!');
     gi++; pressed = new Set();
     if (gi >= groups.length) return finish();
     setTimeout(render, song.quiz ? 450 : 0);
   } else {
     flash(m, 'err', 400); mistakes++;
-    fb.className = 'fb bad'; fb.textContent = song.quiz ? 'Дахин оролдоорой' : `Буруу. Хэрэгтэй: ${g.ps.map(solOf).join(' + ')}`;
+    const want = g.ms.reduce((a, b) => Math.abs(b - m) < Math.abs(a - m) ? b : a), d = want - m;
+    missed[g.ps[0]] = (missed[g.ps[0]] || 0) + 1;
+    fb.className = 'fb bad';
+    fb.textContent = song.quiz ? 'Дахин оролдоорой' : `Та ${nameOf(m)} тоглолоо. Хэрэгтэй нот: ${g.ps.map(solOf).join(' + ')}. ${Math.abs(d) <= 12 ? `Хуруугаа ${d > 0 ? 'баруун' : 'зүүн'} тийш ${Math.abs(d)} хагас тон (${Math.abs(d) <= 2 ? 'ойролцоо товч' : 'хэдэн товч'}) зөөнө үү.` : 'Өөр октав дээр байна.'}`;
   }
 }
 function today() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
@@ -525,7 +531,11 @@ function finish() {
   prog.sessions = (prog.sessions || 0) + 1;
   store.set('piano.prog', prog); updStreak(); banner();
   const msg = acc >= 90 ? 'Гайхалтай!' : acc >= 70 ? 'Сайн байна, дахиад нэг удаа!' : 'Удаан хурдаар дахин дасгал хийгээрэй.';
-  $('#result').innerHTML = `<div class="num">${acc}%</div><div class="big">${msg}</div><p class="mut">${total} нот · ${mistakes} алдаа</p><button class="btn" id="again">Дахин тоглох</button>`;
+  const worst = Object.entries(missed).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  let tips = '';
+  if (worst.length) tips += `<p><b>Хамгийн их алдсан нот:</b> ${worst.map(([p, c]) => `${solOf(p)} (${c} удаа)`).join(', ')}. Эдгээр нотын хэсгийг удаан хурдаар тусад нь давтаарай.</p>`;
+  tips += acc >= 90 ? '<p><b>Зөвлөгөө:</b> Одоо хурдыг 10–15%-иар нэмж үзээрэй, эсвэл дараагийн түвшний дуу руу шилжээрэй.</p>' : acc >= 70 ? '<p><b>Зөвлөгөө:</b> "Давтан сонсох" хэсгээр аяыг 3–5 удаа сонсоод дараа нь тоглоорой. Чих аяыг сурвал хуруу өөрөө олдог.</p>' : '<p><b>Зөвлөгөө:</b> Хурдыг 60–70 болгож, нэг гараар (Гар сонголтоор) тусад нь эхлээрэй.</p>';
+  $('#result').innerHTML = `<div class="num">${acc}%</div><div class="big">${msg}</div><p class="mut">${total} нот · ${mistakes} алдаа</p><div style="text-align:left">${tips}</div><button class="btn" id="again">Дахин тоглох</button>`;
   $('#result').classList.add('on');
   $('#again').onclick = practice;
   fb.textContent = ''; render();
@@ -553,7 +563,7 @@ function detectPitch(buf, sr) {
   const N = buf.length; let rms = 0;
   for (let i = 0; i < N; i++) rms += buf[i] * buf[i];
   rms = Math.sqrt(rms / N);
-  if (rms < .008) return {rms, f: 0};
+  if (rms < .003) return {rms, f: 0};
   let a = 0, b = N - 1; const th = .2;
   while (a < N / 2 && Math.abs(buf[a]) < th * rms * 5) a++;
   while (b > N / 2 && Math.abs(buf[b]) < th * rms * 5) b--;
@@ -562,36 +572,39 @@ function detectPitch(buf, sr) {
   let d = 0; while (d < n - 1 && c[d] > c[d + 1]) d++;
   let mx = -1, T = -1;
   for (let i = d; i < n; i++) if (c[i] > mx) { mx = c[i]; T = i; }
-  if (T <= 0 || mx < c[0] * .5) return {rms, f: 0};
+  if (T <= 0 || mx < c[0] * .35) return {rms, f: 0};
   const y1 = c[T - 1] || 0, y2 = c[T], y3 = c[T + 1] || 0, aa = (y1 + y3 - 2 * y2) / 2, bb = (y3 - y1) / 2;
   if (aa) T -= bb / (2 * aa);
   return {rms, f: sr / T};
 }
 async function micStart() {
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('nomic');
-  const stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: false}});
+  const stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: true}});
   const a = audio(), src = a.createMediaStreamSource(stream), an = a.createAnalyser();
-  an.fftSize = 2048; src.connect(an);
+  an.fftSize = 4096; src.connect(an);
+  const mute = a.createGain(); mute.gain.value = 0; an.connect(mute).connect(a.destination); /* Android Chrome only feeds the analyser when it is connected on */
   const buf = new Float32Array(an.fftSize);
-  mic = {stream, an, buf, last: null, cnt: 0, armed: true, avg: 0, raf: 0};
+  mic = {stream, an, buf, last: null, cnt: 0, armed: true, avg: 0, raf: 0, quiet: 0, t0: performance.now(), peak: 0};
   const loop = () => {
     if (!mic) return;
     an.getFloatTimeDomainData(buf);
     const {rms, f} = detectPitch(buf, a.sampleRate);
-    $('#micLvl').style.width = Math.min(100, rms * 900) + '%';
-    if (rms > Math.max(.012, mic.avg * 1.6)) mic.armed = true;
+    mic.peak = Math.max(mic.peak * .995, rms);
+    $('#micLvl').style.width = Math.min(100, rms * 1500) + '%';
+    if (rms > Math.max(.006, mic.avg * 1.5)) mic.armed = true;
     mic.avg = mic.avg * .85 + rms * .15;
+    if (rms < .003) { mic.quiet++; if (mic.quiet == 240) $('#micTxt').textContent = 'Дуу сонсогдохгүй байна. Утсаа төгөлдөр хуурт ойртуулж, хүчтэй тоглоорой.'; }
+    else mic.quiet = 0;
     if (f > 50 && f < 2200) {
       const m = Math.round(69 + 12 * Math.log2(f / 440));
-      if (m === mic.last) mic.cnt++; else { if (mic.last != null && m !== mic.last && mic.cnt > 3) mic.armed = true; mic.last = m; mic.cnt = 1; }
+      if (m === mic.last) mic.cnt++; else { if (mic.last != null && mic.cnt > 3) mic.armed = true; mic.last = m; mic.cnt = 1; }
+      if (mic.cnt == 2) { const nm = NAMES[m % 12]; $('#micTxt').textContent = `Сонсож байна: ${nm.length == 1 ? SOL[nm] : nm} (${nm}${Math.floor(m / 12) - 1})`; }
       if (mic.cnt === 3 && mic.armed) {
         mic.armed = false;
-        const nm = NAMES[m % 12];
-        $('#micTxt').textContent = `Сонссон: ${nm.length == 1 ? SOL[nm] : nm} (${nm}${Math.floor(m / 12) - 1})`;
         flash(m, 'dn', 250);
         onKey(m, true);
       }
-    } else if (rms < .008) { mic.last = null; mic.cnt = 0; }
+    } else if (rms < .004) { mic.last = null; mic.cnt = 0; }
     mic.raf = requestAnimationFrame(loop);
   };
   loop();
