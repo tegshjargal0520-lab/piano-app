@@ -677,16 +677,19 @@ function geminiAI() {
     const parts = [];
     for (const b of opts.images || []) parts.push({inline_data: {mime_type: 'image/jpeg', data: await toB64(b)}});
     parts.push({text: prompt});
-    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent', {
+    const call = think => fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent', {
       method: 'POST', headers: {'Content-Type': 'application/json', 'x-goog-api-key': key},
-      body: JSON.stringify({contents: [{role: 'user', parts}], generationConfig: {responseMimeType: 'application/json', maxOutputTokens: 32000}}),
+      body: JSON.stringify({contents: [{role: 'user', parts}], generationConfig: {responseMimeType: 'application/json', maxOutputTokens: 32000, ...(think ? {thinkingConfig: {thinkingLevel: 'low'}} : {})}}),
     });
+    let res = await call(true);
+    if (res.status == 400) { const t = await res.clone().text(); if (/thinking/i.test(t)) res = await call(false); }
     const j = await res.json().catch(() => ({}));
     if (!res.ok) throw {message: (res.status == 401 || res.status == 403 || (res.status == 400 && /API key/i.test(j?.error?.message || ""))) ? 'Google API түлхүүр буруу байна. Ахиц хэсэгт шалгана уу.' : res.status == 429 ? 'Google-ийн үнэгүй хязгаар түр дууслаа. Хэсэг хүлээгээд дахин оролдоорой.' : 'Google API алдаа: ' + (j?.error?.message || res.status)};
     const c = j.candidates?.[0];
     const text = (c?.content?.parts || []).filter(x => !x.thought).map(x => x.text || '').join('');
     opts.onText?.({text, delta: text});
-    return {text, truncated: c?.finishReason == 'MAX_TOKENS'};
+    if (!text) throw {message: 'Gemini хоосон хариу өглөө. Шалтгаан: ' + (c?.finishReason || j?.promptFeedback?.blockReason || 'тодорхойгүй')};
+    return {text, truncated: c?.finishReason == 'MAX_TOKENS', reason: c?.finishReason};
   };
 }
 async function getAI() {
@@ -758,7 +761,7 @@ async function thumb(blob) {
   c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
   return c.toDataURL('image/jpeg', .6);
 }
-let reading = false;
+let reading = false, lastRaw = '', lastErr = '';
 $('#readBtn').onclick = async () => {
   if (!imgs.length || reading) return;
   reading = true; imgs.forEach(x => x.st = ''); renderThumbs();
@@ -788,6 +791,7 @@ $('#readBtn').onclick = async () => {
             if (g && t && !/^Thinking/.test(t)) g.textContent = `· ${(t.match(/"p"/g) || []).length} нот`;
           }});
           r = parseLoose(res?.text || text);
+          if (!r || !songFrom(r)) { lastRaw = `[${res?.reason || ''}] ` + String(res?.text || text).slice(0, 400); }
         }
         const s = r && songFrom(r);
         if (!s) throw new Error(r?.error || 'нот олдсонгүй');
@@ -809,11 +813,11 @@ $('#readBtn').onclick = async () => {
         imgs[i].st = 'done';
       } catch (e) {
         if (e?.code == 'rate_limited' || e?.code == 'not_granted' || e?.fatal) throw e;
-        imgs[i].st = 'fail'; failed++; warns.push(`${i + 1}-р зургийг уншиж чадсангүй`);
+        imgs[i].st = 'fail'; failed++; warns.push(`${i + 1}-р зургийг уншиж чадсангүй: ${e?.message || ''}`); if (lastRaw) { lastErr = lastRaw; lastRaw = ''; }
       }
       renderThumbs();
     }
-    if (!song) throw {message: 'Зурагнаас нот уншиж чадсангүй. Илүү тод, ойроос, шулуун зураг оролдоорой.'};
+    if (!song) throw {message: 'Зурагнаас нот уншиж чадсангүй.' + (warns.length ? '<br><span class="mut">' + warns.map(esc).join('<br>') + '</span>' : '') + (lastErr ? '<br><span class="mut">Gemini-гийн хариу: <code>' + esc(lastErr) + '</code></span>' : ''), html: true};
     song.warning = warns.join(' · ').slice(0, 300) || undefined;
     store.set('piano.lib', lib);
     status(`Бэлэн! "${esc(song.title)}" — ${(song.notes.length + (song.left || []).length)} нот, ${N - failed}/${N} зураг. Хичээл → Миний нотууд хэсэгт хадгаллаа.${warns.length ? '<br><span class="mut">⚠ ' + esc(warns.join(' · ')) + '</span>' : ''}`, failed > 0);
@@ -822,7 +826,7 @@ $('#readBtn').onclick = async () => {
     const msg = e?.code == 'rate_limited' ? 'Хэт олон хүсэлт илгээлээ. Хэсэг хүлээгээд дахин оролдоорой.'
       : e?.code == 'not_granted' ? 'Claude-д хандах зөвшөөрөл олгогдоогүй байна.'
       : (e?.message || 'Алдаа гарлаа.');
-    status(esc(msg) + (e?.code ? ` <span class="mut">(${esc(e.code)})</span>` : '') + (song ? `<br>Уншсан хэсэг (${song.notes.length} нот) Миний нотууд-д хадгалагдсан.` : ''), true);
+    status((e?.html ? msg : esc(msg)) + (e?.code ? ` <span class="mut">(${esc(e.code)})</span>` : '') + (song ? `<br>Уншсан хэсэг (${song.notes.length} нот) Миний нотууд-д хадгалагдсан.` : ''), true);
   } finally {
     clearInterval(tick); reading = false; store.set('piano.scanning', 0); renderThumbs();
   }
