@@ -53,11 +53,16 @@ input[type=range]{width:140px;accent-color:var(--wine2)}
 input[type=checkbox]{width:20px;height:20px;accent-color:var(--wine2)}
 .fb{min-height:28px;font-weight:700;font-size:18px}
 .fb.good{color:var(--good)}.fb.bad{color:var(--bad)}
-.kbwrap{overflow-x:auto;padding:10px 0 4px;margin:8px -16px 0;background:var(--wine);scroll-behavior:smooth;touch-action:pan-x}
+.kbwrap{overflow-x:auto;padding:10px 0 4px;margin:8px -16px 0;background:var(--wine);scroll-behavior:smooth;touch-action:none}
+.kbbar{display:flex;align-items:center;justify-content:center;gap:8px;margin:12px 0 0}
+.kbbar button{min-width:46px;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--soft);font-weight:700;font-size:18px}
+.kbbar #kbFit{font-size:15px}.kbbar button.on{background:var(--wine);color:#fff}.kbbar button:disabled{opacity:.35;cursor:default}
+.kbbar button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .kb{position:relative;display:flex;padding:0 12px;width:max-content}
-.wk{width:var(--kw);height:170px;background:linear-gradient(#fff,#f3eee8);border:1px solid #b9aeb0;border-top:0;border-radius:0 0 8px 8px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:0 0 8px;color:#3a2a2f;touch-action:pan-x;user-select:none;-webkit-user-select:none}
+.wk{flex:none;width:var(--kw);height:var(--kh,170px);background:linear-gradient(#fff,#f3eee8);border:1px solid #b9aeb0;border-top:0;border-radius:0 0 8px 8px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:0 0 8px;color:#3a2a2f;touch-action:none;user-select:none;-webkit-user-select:none}
 .wk .sl{font-size:13px;font-weight:700}.wk .ln{font-size:11px;color:#8a7b80}
-.bk{position:absolute;top:0;width:var(--bw);height:104px;background:linear-gradient(#2a2226,#000);border:0;border-radius:0 0 6px 6px;z-index:2;touch-action:pan-x;margin-left:12px}
+.bk{position:absolute;top:0;width:var(--bw);height:calc(var(--kh,170px) * .61);background:linear-gradient(#2a2226,#000);border:0;border-radius:0 0 6px 6px;z-index:2;touch-action:none;margin-left:12px}
+.kb.sm .ln{display:none}.kb.sm .sl{font-size:10px}.kb.xs .sl{writing-mode:vertical-rl;font-size:11px}
 .wk.hint{background:linear-gradient(#fff6d6,var(--acc))}.bk.hint{background:linear-gradient(#ffd96b,#b88700)}
 .wk.dn,.bk.dn{filter:brightness(.82)}
 .wk.err,.bk.err{background:var(--bad)!important}
@@ -102,6 +107,14 @@ input[type=time]{font:inherit;font-size:16px;min-height:44px;border-radius:10px;
 .mic.on .btn{background:var(--bad);color:#fff;border-color:transparent}
 .meter{width:90px;height:10px;border-radius:5px;background:var(--line);overflow:hidden}.meter i{display:block;height:100%;width:0;background:var(--wine2)}
 .kbslot{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom));z-index:5}
+@media(orientation:landscape) and (max-height:500px){
+:root{--kh:clamp(110px,calc(100dvh - 210px),190px)}
+body{padding-bottom:48px}main{max-width:none;padding-top:8px}
+.top{padding:6px 18px}.top h1{font-size:18px}.top small{display:none}.pill{padding:3px 12px}
+.tabs button{min-height:44px;flex-direction:row;gap:8px}
+#v-free h2,#v-free>p{display:none}#v-free .ctl{margin:0}#v-free .fb{position:absolute;right:16px;top:44px}
+.kbbar{margin-top:6px}
+}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -174,7 +187,7 @@ input[type=time]{font:inherit;font-size:16px;min-height:44px;border-radius:10px;
 
   <section class="view" id="v-free">
     <h2>Чөлөөт тоглох</h2>
-    <p class="mut">Товч бүр дээр нотын нэр бичигдсэн. Хуруугаараа дарж тоглоорой, хажуу тийш гүйлгэж бусад октав руу шилжинэ.</p>
+    <p class="mut">Товч бүр дээр нотын нэр бичигдсэн. Хоёр гараараа зэрэг тоглохдоо утсаа хэвтээ эргүүлээд "Бүгд" товчийг дар. − ба + товчоор жижигрүүлж, томруулна, ◀ ▶ товчоор октав шилжинэ.</p>
     <div class="ctl"><label><input type="checkbox" id="letters"> Үсгэн нэр (C D E…) харуулах</label></div>
     <div class="fb" id="freeNote"></div>
     <div class="kbslot"></div>
@@ -205,7 +218,16 @@ input[type=time]{font:inherit;font-size:16px;min-height:44px;border-radius:10px;
     <p class="note">Ахиц энэ төхөөрөмжийн хөтөч дээр хадгалагдана.</p>
   </section>
 
-  <div class="kbwrap" id="kbwrap"><div class="kb" id="kb"></div></div>
+  <div id="kbbox">
+    <div class="kbbar" role="group" aria-label="Гарын хэмжээ">
+      <button id="kbL" aria-label="Доод октав руу шилжих">◀</button>
+      <button id="kbOut" aria-label="Гарыг жижигрүүлэх">−</button>
+      <button id="kbFit" aria-label="Бүх товчийг дэлгэцэд багтаах">Бүгд</button>
+      <button id="kbIn" aria-label="Гарыг томруулах">+</button>
+      <button id="kbR" aria-label="Дээд октав руу шилжих">▶</button>
+    </div>
+    <div class="kbwrap" id="kbwrap"><div class="kb" id="kb"></div></div>
+  </div>
 </main>
 
 <nav class="tabs" id="tabs">
@@ -285,7 +307,7 @@ function tone(midi, dur = .8) {
 }
 
 /* ---------- keyboard ---------- */
-const kb = $('#kb'), kbwrap = $('#kbwrap');
+const kb = $('#kb'), kbwrap = $('#kbwrap'), kbbox = $('#kbbox');
 let letters = false;
 function buildKb(lo, hi) {
   let w = '', b = '', wi = 0;
@@ -299,6 +321,41 @@ function buildKb(lo, hi) {
     }
   }
   kb.innerHTML = w + b;
+  applyZoom();
+}
+/* Key width: 'fit' shows every key at once, a number is px per white key. Remembered separately for portrait and landscape. */
+const KW = 44, KW_MAX = 80, KW_EASY = 26;
+const zoomSlot = () => innerWidth > innerHeight ? 'l' : 'p';
+const fitKw = () => (kbwrap.clientWidth - 24) / (kb.querySelectorAll('.wk').length || 1);
+let kw = KW, kbW = 0;
+function applyZoom() {
+  if (!kbwrap.clientWidth) return;
+  kbW = kbwrap.clientWidth;
+  const fit = Math.min(KW_MAX, fitKw()), saved = store.get('piano.zoom', {})[zoomSlot()];
+  const want = saved || (fit >= KW_EASY ? 'fit' : KW);
+  const mid = (kbwrap.scrollLeft + kbwrap.clientWidth / 2 - 12) / kw;
+  kw = want == 'fit' ? fit : Math.min(KW_MAX, Math.max(fit, want));
+  const all = kw <= fit + .01;
+  kb.style.setProperty('--kw', kw + 'px'); kb.style.setProperty('--bw', kw * .64 + 'px');
+  kb.classList.toggle('sm', kw < 36); kb.classList.toggle('xs', kw < 28);
+  kbwrap.scrollTo({left: mid * kw + 12 - kbwrap.clientWidth / 2, behavior: 'instant'});
+  $('#kbFit').classList.toggle('on', all); $('#kbFit').setAttribute('aria-pressed', all);
+  $('#kbOut').disabled = $('#kbL').disabled = $('#kbR').disabled = all;
+  $('#kbIn').disabled = kw >= KW_MAX;
+}
+function setZoom(v) { store.set('piano.zoom', {...store.get('piano.zoom', {}), [zoomSlot()]: v}); applyZoom(); }
+$('#kbFit').onclick = () => setZoom('fit');
+$('#kbIn').onclick = () => setZoom(Math.min(KW_MAX, kw * 1.25));
+$('#kbOut').onclick = () => setZoom(kw / 1.25 <= fitKw() ? 'fit' : kw / 1.25);
+$('#kbL').onclick = () => kbwrap.scrollBy({left: -7 * kw});
+$('#kbR').onclick = () => kbwrap.scrollBy({left: 7 * kw});
+new ResizeObserver(() => { if (kbwrap.clientWidth != kbW) applyZoom(); }).observe(kbwrap);
+/* Moves the keyboard only when a needed key is out of sight, so it stays still under the hands. */
+function revealKeys(ms) {
+  const es = ms.map(keyEl).filter(Boolean); if (!es.length) return;
+  const l = Math.min(...es.map(e => e.offsetLeft)), r = Math.max(...es.map(e => e.offsetLeft + e.offsetWidth)), w = kbwrap.clientWidth;
+  if (l >= kbwrap.scrollLeft && r <= kbwrap.scrollLeft + w) return;
+  kbwrap.scrollTo({left: r - l > w ? l - 12 : (l + r - w) / 2});
 }
 const keyEl = m => kb.querySelector(`[data-m="${m}"]`);
 function flash(m, cls, ms = 350) { const e = keyEl(m); if (!e) return; e.classList.add(cls); setTimeout(() => e.classList.remove(cls), ms); }
@@ -307,9 +364,7 @@ function hint(ms) {
   if (ms == null) return;
   ms = [].concat(ms); if (!ms.length) return;
   ms.forEach(m => keyEl(m)?.classList.add('hint'));
-  const e = keyEl(ms[0]); if (!e) return;
-  const x = e.offsetLeft - kbwrap.clientWidth / 2 + e.offsetWidth / 2;
-  kbwrap.scrollTo({left: x});
+  revealKeys(ms);
 }
 kb.addEventListener('pointerdown', e => {
   const k = e.target.closest('[data-m]'); if (!k) return;
@@ -485,7 +540,7 @@ function playAll(loop) {
     const g = groups[gi], next = groups[gi + 1], wait = (next ? next.t - g.t : g.d) * spb();
     render();
     g.ms.forEach(m => { tone(m, g.d * spb()); flash(m, 'hint', Math.min(wait, g.d * spb()) * 900); });
-    const e = keyEl(g.ms[0]); if (e) kbwrap.scrollTo({left: e.offsetLeft - kbwrap.clientWidth / 2});
+    revealKeys(g.ms);
     timer = setTimeout(() => { gi++; step(); }, wait * 1000);
   };
   audio(); step();
@@ -677,7 +732,7 @@ function show(v) {
   document.querySelectorAll('.view').forEach(e => e.classList.toggle('on', e.id == 'v-' + v));
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.v == v || (v == 'play' && b.dataset.v == 'lessons')));
   const slot = document.querySelector(`#v-${v} .kbslot`);
-  if (slot) { slot.appendChild(kbwrap); kbwrap.hidden = false; } else kbwrap.hidden = true;
+  if (slot) { slot.appendChild(kbbox); kbbox.hidden = false; applyZoom(); } else kbbox.hidden = true;
   if (v == 'free') { stop(); buildKb(48, 84); requestAnimationFrame(() => scrollKbTo(60)); }
   if (v == 'lessons') renderLists();
   if (v == 'progress') renderProgress();
